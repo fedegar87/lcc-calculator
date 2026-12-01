@@ -18,7 +18,6 @@ import { NumberInput } from "@/components/forms/shared/number-input";
 import { EN15459Combobox } from "@/components/forms/shared/en15459-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -1722,9 +1721,10 @@ function DesignCostsSection({
 
   useAutosave({ control: form.control, onSave });
 
-  const watchedCosts = form.watch("costs") ?? [];
+  const watchedCosts = form.watch("costs");
   const totals = useMemo(() => {
-    return watchedCosts.reduce(
+    const rows = watchedCosts ?? [];
+    return rows.reduce(
       (acc, row) => {
         const design =
           (row.preliminaryCost ?? 0) +

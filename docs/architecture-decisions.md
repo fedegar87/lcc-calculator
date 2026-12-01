@@ -312,7 +312,4 @@ Applied only to building services (categories B*, C*) that have a defined EN 154
 ## References
 
 - **Workbook:** `CRAVEzero/200512_LCC_tool_beta_v2.xlsm`
-- **Implementation Plan:** `llc-implementation-plan.md` (v4, lines 583-645)
-- **Research:** `.planning/phases/02-excel-workbook-audit/02-RESEARCH.md`
 - **Formula Map:** `docs/formula-map.md` (39 formula IDs with cell references)
-- **Audit reports:** `docs/backend-calculation-verification-report.md`, `docs/backend-calculation-followup-verification-report.md`

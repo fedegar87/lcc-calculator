@@ -11,7 +11,6 @@ import { useAutosave } from "@/hooks/use-autosave";
 import { GlassCard } from "@/components/shared/glass-card";
 import { CurrencyInput } from "@/components/forms/shared/currency-input";
 import { NumberInput } from "@/components/forms/shared/number-input";
-import { PercentInput } from "@/components/forms/shared/percent-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +24,6 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { InfoTooltip } from "@/components/shared/info-tooltip";
 import { UNIT_LABELS, UNITS } from "@/lib/units";
 import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
 

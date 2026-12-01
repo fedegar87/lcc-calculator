@@ -4,7 +4,6 @@
 .gitlab
 .next
 .bg-shell
-.planning
 .vercel
 .vscode
 .idea
@@ -13,14 +12,14 @@ coverage
 out
 build
 docs
-plans
+scripts
 tests
 CRAVEzero
-scripts/**/*.py
 **/*.tsbuildinfo
 .env
 .env.*
 !.env.example
 README.md
 docker-compose.yml
+run.bat
 *.log

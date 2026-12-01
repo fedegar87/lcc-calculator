@@ -206,7 +206,7 @@ All formula cell references in this document have been verified against `scripts
 **Source documents:**
 - `CRAVEzero/200512_LCC_tool_beta_v2.xlsm` -- Excel workbook (source of truth)
 - `scripts/output/formulas_raw.json` -- Programmatic formula extraction
-- `scripts/output/en15459.json` -- EN 15459 component table
-- `scripts/output/energy_sources.json` -- Energy source list
+- `src/engine/data/en15459.json` -- EN 15459 component table
+- `src/engine/data/energy_sources.json` -- Energy source list
 - `llc-implementation-plan.md` -- Implementation plan v4
 - `.planning/phases/02-excel-workbook-audit/02-RESEARCH.md` -- Phase 2 research findings

@@ -1,8 +1,8 @@
-// EN 15459 HVAC components and energy sources from audit JSON
-// Source: CRAVEzero workbook, extracted in Phase 2
+// EN 15459 HVAC components and energy sources reference data
+// Source: CRAVEzero workbook
 
-import en15459Data from '../../scripts/output/en15459.json';
-import energySourcesData from '../../scripts/output/energy_sources.json';
+import en15459Data from './data/en15459.json';
+import energySourcesData from './data/energy_sources.json';
 
 export interface EN15459Component {
   index: number;

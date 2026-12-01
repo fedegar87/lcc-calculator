@@ -7,7 +7,7 @@ import { useTRPC } from "@/server/trpc/client";
 import { GlassCard } from "@/components/shared/glass-card";
 import { KPICard } from "@/components/results/kpi-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowDown, ArrowUp, ArrowUpDown, Award } from "lucide-react";
+import { ArrowUp, ArrowUpDown, Award } from "lucide-react";
 import * as motion from "motion/react-client";
 import type { LCCResult } from "@/engine/types";
 import type { FormulaMode } from "@/engine/types";
