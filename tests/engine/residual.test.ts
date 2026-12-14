@@ -23,8 +23,8 @@ describe('RES-001: Residual value', () => {
     expect(result.componentResiduals).toHaveLength(2);
   });
 
-  it('heat pump: exhausted at the end of year 40', () => {
-    expectCurrency(result.componentResiduals[0].residual, exp.heatPumpResidual);
+  it('the boiler is exhausted at the end of year 40', () => {
+    expectCurrency(result.componentResiduals[0].residual, exp.boilerResidual);
   });
 
   it('ventilation: partial residual (lifespan=15, 40%15=10, fraction=1/3)', () => {

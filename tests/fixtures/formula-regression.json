@@ -1,9 +1,8 @@
 {
   "meta": {
-    "description": "Synthetic formula regression dataset for LCC engine unit tests. This fixture is not workbook-derived; workbook parity is covered separately by tests/fixtures/excel-reference.json.",
+    "description": "Synthetic input for formula regression only. The separate historical template fixture checks selected discount factors and zero totals.",
     "referencePeriod": 40,
-    "formulaMode": "excel_bugfixed",
-    "generated": "2026-03-26"
+    "formulaMode": "excel_bugfixed"
   },
   "input": {
     "referencePeriod": 40,
@@ -28,8 +27,8 @@
       { "category": "B1_HEATING", "materialCost": 45000, "laborCost": 25000, "otherCost": 2000 }
     ],
     "serviceComponents": [
-      { "name": "Heat pump", "constructionCost": 35000, "en15459ComponentIndex": 6 },
-      { "name": "Ventilation unit", "constructionCost": 18000, "en15459ComponentIndex": 1 }
+      { "name": "Condensing boiler", "constructionCost": 35000, "en15459ComponentIndex": 6 },
+      { "name": "Ventilation heat recovery (cyclic)", "constructionCost": 18000, "en15459ComponentIndex": 50 }
     ],
     "buildingElementMaintenancePercent": 0.01,
     "wlcInput": {
@@ -44,7 +43,8 @@
       "siteManagementCostsTotal": 12000
     },
     "designCosts": [
-      { "lineNumber": 1, "description": "General design", "preliminaryCost": 10000, "definitiveCost": 8000, "executiveCost": 4000, "siteManagementCost": 3000 }
+      { "lineNumber": 1, "description": "General design", "preliminaryCost": 10000, "definitiveCost": 8000, "executiveCost": 4000, "siteManagementCost": 3000 },
+      { "lineNumber": 2, "description": "Services", "preliminaryCost": 1000, "definitiveCost": 1000, "executiveCost": 1000, "siteManagementCost": 9000 }
     ],
     "incomeInput": {
       "rents": [{ "monthlyPerM2": 8, "area": 1200, "taxes": 2400 }],
@@ -136,7 +136,7 @@
       "kpiWLCPerM2": 1022.3619091693964
     },
     "residual": {
-      "heatPumpResidual": 0,
+      "boilerResidual": 0,
       "ventilationResidual": 4119.1606161230775,
       "totalResidualValue": 4119.160616123114,
       "lccNetResidual": 1551714.1804303206

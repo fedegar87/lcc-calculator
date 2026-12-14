@@ -108,18 +108,18 @@ describe('excel_replica parity for construction-derived totals', () => {
     expect(bugfixed.elements[1]).toBeCloseTo(175 * 0.1 * 1.01 / 1.03, 10);
   });
 
-  it('keeps the row-62 replica bug stable even when raw service component order changes', () => {
+  it('keeps the legacy approximation stable when raw service component order changes', () => {
     const serviceComponentInput = {
       ...baseInput,
       referencePeriod: 30,
       serviceComponents: [
         {
-          name: 'Heat pump',
+          name: 'Air conditioning unit',
           constructionCost: 1000,
           en15459ComponentIndex: 1,
         },
         {
-          name: 'Ventilation unit',
+          name: 'Stainless expansion vessel',
           constructionCost: 2000,
           en15459ComponentIndex: 35,
         },

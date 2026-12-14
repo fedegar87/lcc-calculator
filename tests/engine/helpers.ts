@@ -20,7 +20,6 @@ export const EXCEL_REPLICA_CONFIG: EngineConfig = {
 
 export const BUGFIXED_CONFIG: EngineConfig = {
   formulaMode: 'excel_bugfixed',
-  maxReplacementCycles: 3,
 };
 
 export function expectCurrency(actual: number, expected: number): void {

@@ -42,12 +42,16 @@ yarn-error.log*
 next-env.d.ts
 
 # -- Project-specific --
-# CRAVEzero binary files (text extracts are tracked)
-CRAVEzero/*.xlsm
-CRAVEzero/*.docx
-
-# Independent LCC review raw TSV archive (review/validation PDFs are tracked)
-Revisione_LCC/Allegato_tecnico_LCC.zip
+# Local only: historical workbooks, internal reviews and research notes
+/CRAVEzero/
+/Revisione_LCC/
+/docs/methodology/
+/docs/*-e-verifiche.md
+/docs/architecture-decisions.md
+/docs/cravezero-reference.md
+/docs/formula-map.md
+/docs/metodo-e-verifica-LCC.md
+/docs/visual-identity.md
 
 # Prisma generated client
 src/generated/

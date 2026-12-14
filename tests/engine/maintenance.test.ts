@@ -44,7 +44,7 @@ describe('MNT-003/004: Building service maintenance (bugfixed)', () => {
     expectCurrency(maint.services[15], exp.servicesYear15);
   });
 
-  it('service maintenance year 20 (heat pump replacement)', () => {
+  it('service maintenance year 20 (boiler replacement)', () => {
     expectCurrency(maint.services[20], exp.servicesYear20);
   });
 
