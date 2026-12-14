@@ -4,11 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { calculateLCC } from '@/engine';
 import { renderCostEvolutionPng, renderLCCStackedBarPng } from '@/server/export/chart-renderer';
 import { LCCReport } from '@/server/export/pdf-document';
-import { baseInput } from '../engine/helpers';
+import { buildVariantInput } from '@/server/trpc/routers/_shared';
+import { baseVariantData } from '../../prisma/seed-data/base-variant';
+import { BOUNDARY_CONDITIONS, PROJECT_META } from '../../prisma/seed-data/shared';
 
 describe('PDF export', () => {
-  it('renders both result charts and a complete PDF from calculated values', async () => {
-    const result = calculateLCC(baseInput());
+  it('renders the base example with labelled charts and two complete pages', async () => {
+    const result = calculateLCC(buildVariantInput({
+      ...baseVariantData, boundaryCondition: BOUNDARY_CONDITIONS,
+    }));
     const [stackedBar, costEvolution] = await Promise.all([
       renderLCCStackedBarPng(result), renderCostEvolutionPng(result),
     ]);
@@ -25,10 +29,11 @@ describe('PDF export', () => {
     expect(titles[0].equals(titles[1])).toBe(false);
     const report = LCCReport({
       result, chartImages: { stackedBar, costEvolution }, generatedAt: '2026-12-03',
-      project: { name: 'Validation', city: null }, variant: { label: 'BASE' },
+      project: PROJECT_META, variant: { label: 'BASE' },
     });
     const data = await renderToBuffer(report);
     expect(data.subarray(0, 5).toString()).toBe('%PDF-');
     expect(data.toString('latin1')).toContain('%%EOF');
+    expect(data.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
   }, 15_000);
 });

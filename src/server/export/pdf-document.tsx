@@ -67,7 +67,7 @@ export function LCCReport({
       <Page size="A4" style={styles.page}>
         {/* Cover/Header */}
         <View style={styles.header}>
-          <Text style={styles.subText}>EURAC Research</Text>
+          <Text style={styles.subText}>Eurac Research</Text>
           <Text style={styles.headerText}>{project.name}</Text>
           {project.city && <Text style={styles.subText}>{project.city}</Text>}
           <Text style={styles.subText}>{generatedAt}</Text>
@@ -84,12 +84,12 @@ export function LCCReport({
             <Text style={styles.tableCell}>Variant</Text>
             <Text style={styles.tableCellRight}>{variant.label}</Text>
           </View>
-	          <View style={styles.tableRow}>
-	            <Text style={styles.tableCell}>Reference Period</Text>
-	            <Text style={styles.tableCellRight}>
-	              {analysisYears} years
-	            </Text>
-	          </View>
+          <View style={styles.tableRow}>
+            <Text style={styles.tableCell}>Reference Period</Text>
+            <Text style={styles.tableCellRight}>
+              {analysisYears} years
+            </Text>
+          </View>
           <View style={styles.tableRow}>
             <Text style={styles.tableCell}>Treated Floor Area</Text>
             <Text style={styles.tableCellRight}>
@@ -98,32 +98,18 @@ export function LCCReport({
                 : "N/A"}
             </Text>
           </View>
-        </View>
-
-        <Text style={{ fontSize: 9, marginBottom: 8 }}>{LCC_SCOPE}</Text>
-
-        {/* Boundary Conditions */}
-        <Text style={styles.sectionTitle}>Boundary Conditions</Text>
-        <View style={styles.table}>
           <View style={styles.tableRow}>
-            <Text style={styles.tableCell}>Real Interest Rate</Text>
+            <Text style={styles.tableCell}>Real Discount Rate</Text>
             <Text style={styles.tableCellRight}>
               {(result.realInterestRate * 100).toFixed(2)}%
             </Text>
           </View>
-	          <View style={styles.tableRow}>
-	            <Text style={styles.tableCell}>Formula Mode</Text>
-	            <Text style={styles.tableCellRight}>{result.formulaMode}</Text>
-	          </View>
-	          <View style={styles.tableRow}>
-	            <Text style={styles.tableCell}>Method Profile</Text>
-	            <Text style={styles.tableCellRight}>{result.methodProfile}</Text>
-	          </View>
-	          <View style={styles.tableRow}>
-            <Text style={styles.tableCell}>Engine Version</Text>
-            <Text style={styles.tableCellRight}>{result.engineVersion}</Text>
-          </View>
         </View>
+
+        <Text style={{ fontSize: 9, marginTop: 8 }}>{LCC_SCOPE}</Text>
+        <Text style={{ fontSize: 9, marginTop: 4 }}>
+          Monetary values are rounded to the nearest euro. Totals use unrounded amounts.
+        </Text>
 
         {/* Construction Categories */}
         <Text style={styles.sectionTitle}>Construction Cost Breakdown</Text>
@@ -157,59 +143,61 @@ export function LCCReport({
         </View>
 
         {/* WLC/LCC Breakdown */}
-        <Text style={styles.sectionTitle}>WLC / LCC Breakdown</Text>
-        <View style={styles.table}>
-          <View style={styles.tableHeader}>
-            <Text style={styles.tableCellBold}>Component</Text>
-            <Text style={{ ...styles.tableCellBold, textAlign: "right" }}>
-              Amount (EUR)
-            </Text>
-          </View>
-          {[
-            ["Design Costs", result.designCosts],
-            ["Construction", result.totalConstruction],
-            ["Energy Consumed", result.energyConsumed],
-            ["Energy PV Production", -result.energyProduced],
-            ["Maintenance", result.maintenanceAtRefPeriod],
-            ["Operation & Maintenance", result.operationAndMaintenance],
-            ["Site Management", result.buildingSiteManagement],
-            ["LCC", result.lcc],
-            ["Non-Construction Costs", result.nonConstructionCosts],
-            ["WLC", result.wlc],
-            ["Residual Value", result.residualValue],
-            ["LCC net Residual", result.lccNetResidual],
-          ].map(([label, value]) => (
-            <View
-              key={label as string}
-              style={
-                label === "LCC" || label === "WLC"
-                  ? {
-                      ...styles.tableRow,
-                      backgroundColor: "#f5f5f5",
-                    }
-                  : styles.tableRow
-              }
-            >
-              <Text
-                style={
-                  label === "LCC" || label === "WLC"
-                    ? styles.tableCellBold
-                    : styles.tableCell
-                }
-              >
-                {label as string}
-              </Text>
-              <Text
-                style={
-                  label === "LCC" || label === "WLC"
-                    ? { ...styles.tableCellBold, textAlign: "right" }
-                    : styles.tableCellRight
-                }
-              >
-                {eurFmt.format(value as number)}
+        <View wrap={false}>
+          <Text style={styles.sectionTitle}>WLC / LCC Breakdown</Text>
+          <View style={styles.table}>
+            <View style={styles.tableHeader}>
+              <Text style={styles.tableCellBold}>Component</Text>
+              <Text style={{ ...styles.tableCellBold, textAlign: "right" }}>
+                Amount (EUR)
               </Text>
             </View>
-          ))}
+            {[
+              ["Design Costs", result.designCosts],
+              ["Construction", result.totalConstruction],
+              ["Energy Consumed", result.energyConsumed],
+              ["Energy PV Production", -result.energyProduced],
+              ["Maintenance", result.maintenanceAtRefPeriod],
+              ["Operation & Maintenance (subtotal)", result.operationAndMaintenance],
+              ["Site Management", result.buildingSiteManagement],
+              ["LCC", result.lcc],
+              ["Non-Construction Costs", result.nonConstructionCosts],
+              ["WLC", result.wlc],
+              ["Residual Value", result.residualValue],
+              ["LCC net of residual value", result.lccNetResidual],
+            ].map(([label, value]) => (
+              <View
+                key={label as string}
+                style={
+                  label === "LCC" || label === "WLC"
+                    ? {
+                        ...styles.tableRow,
+                        backgroundColor: "#f5f5f5",
+                      }
+                    : styles.tableRow
+                }
+              >
+                <Text
+                  style={
+                    label === "LCC" || label === "WLC"
+                      ? styles.tableCellBold
+                      : styles.tableCell
+                  }
+                >
+                  {label as string}
+                </Text>
+                <Text
+                  style={
+                    label === "LCC" || label === "WLC"
+                      ? { ...styles.tableCellBold, textAlign: "right" }
+                      : styles.tableCellRight
+                  }
+                >
+                  {eurFmt.format(value as number)}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
 
         {/* Footer */}
@@ -235,7 +223,7 @@ export function LCCReport({
           <Text style={styles.kpiValue}>{eurFmt.format(result.wlc)}</Text>
         </View>
         <View style={styles.kpiRow}>
-          <Text style={styles.kpiLabel}>LCC / m2</Text>
+          <Text style={styles.kpiLabel}>LCC / m²</Text>
           <Text style={styles.kpiValue}>
             {result.kpiLCCPerM2 != null
               ? eurFmt.format(result.kpiLCCPerM2)
