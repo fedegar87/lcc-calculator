@@ -2,6 +2,8 @@
 
 LCCzero is a Life Cycle Cost calculator for buildings, replacing the CRAVEzero Excel workbook with a modern web application built on Next.js.
 
+[Metodo pubblicato, perimetro e verifica numerica del motore 1.1](docs/metodo-e-verifica-LCC.md) · [Registro verifiche CRAVEzero e backlog v2.0](docs/backlog-e-verifiche.md) · [Documenti di revisione e validazione](Revisione_LCC/)
+
 ## Prerequisites
 
 - [Node.js](https://nodejs.org/) >= 20
@@ -13,7 +15,7 @@ LCCzero is a Life Cycle Cost calculator for buildings, replacing the CRAVEzero E
 ### 1. Clone the repository
 
 ```bash
-git clone https://gitlab.inf.unibz.it/Federico.Garzia/lcc-calculator.git
+git clone https://github.com/fedegar87/lcc-calculator.git
 cd lcc-calculator
 ```
 
@@ -70,9 +72,11 @@ npx prisma db seed
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. You should see the login page.
+Open [http://localhost:3000](http://localhost:3000) in your browser to view the landing page, then open `/projects` to start immediately with an automatic anonymous workspace session.
 
-## Demo Credentials
+## Demo Credentials (Optional Login)
+
+Standard sign-in remains available at `/login` using the seeded demo account:
 
 | Email | Password |
 |-------|----------|
@@ -145,6 +149,5 @@ top-3 ranking and LCC-variation envelope.
 
 ## Known Limitations
 
-- **PDF/Excel export is disabled.** Recharts chart components use `React.createContext`, which is not available in React Server Components. This blocks server-side chart rendering required for PDF generation. A future migration to a server-compatible chart library will re-enable exports.
 - **Sobol / LHS / Monte Carlo** are not implemented (Phase SA-3, deferred). EE box plot covers most uncertainty-quantification needs for the foreseeable future.
 - **EPBD_2025 / Level(s)-50y method profiles** are metadata-only. The engine uses CRAVEzero defaults; switching profile is informational, not yet behavioural.

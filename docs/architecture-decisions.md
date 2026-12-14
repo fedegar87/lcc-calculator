@@ -91,22 +91,9 @@ Each decision is numbered DEC-001 through DEC-014.
 
 ## DEC-005: Maintenance Discount Rate Asymmetry
 
-**Status:** Accepted
+**Status:** Historical workbook convention, retained in replica mode.
 
-**Context:** The workbook uses two different discount rates for different cost categories.
-
-**Decision:** Maintenance costs are discounted with Rint (nominal interest rate). Energy costs are discounted with RR (real interest rate). This asymmetry is intentional and replicated in the engine.
-
-**Rationale:**
-- Evidence: `Maintenance!D5` references `'Project Information'!D121` (Rint, nominal rate)
-- Evidence: `Calc!D8` references `'Project Information'!D125` (RR, real rate)
-- The distinction makes economic sense: maintenance costs include inflation (nominal), while energy analysis already accounts for real price escalation
-
-**Consequences:**
-- Engine must receive both Rint and RR as inputs
-- Maintenance module uses Rint for discounting
-- Energy module uses RR for discounting
-- Both rates derived from FIN-001 (real interest rate calculation)
+In the published calculation (engine 1.1), maintenance and replacement inputs are constant-price costs and use the Fisher real rate. The replica uses the nominal rate from Maintenance!D5 and the workbook energy rate from Calc!D8. See the [published calculation specification](metodo-e-verifica-LCC.md).
 
 ---
 
@@ -116,23 +103,7 @@ Each decision is numbered DEC-001 through DEC-014.
 
 **Context:** The Excel workbook has a "RESIDUAL VALUE" header in Construction cost column BC, but all data cells are empty. The Results sheet has no formula referencing column BC.
 
-**Decision:** Implement residual value calculation per ISO 15686-5:
-```
-residual = cost * max(0, (lifespan - (refPeriod % lifespan)) / lifespan) / (1+RR)^refPeriod
-```
-Applied only to building services (categories B*, C*) that have a defined EN 15459 lifespan.
-
-**Rationale:**
-- Evidence: `Construction cost!BC2 = "RESIDUAL VALUE"`, all data cells below are `None`
-- Evidence: No Results formula references any column BC cell
-- ISO 15686-5 defines the standard methodology for building service life residual value
-- Building elements (categories A*) use the reference period as effective lifespan, yielding residual = 0
-
-**Consequences:**
-- Engine includes RES-001 formula as a distinct module
-- Residual value is subtracted from LCC (reduces total cost)
-- Classification: METHOD_IMPROVEMENT (not in Excel)
-- Every snapshot documents whether residual value was applied
+**Decision:** Report the discounted remaining service value separately. For a cost C, service life L, last funded installation year s, horizon T and real rate r, the credit is C × max(0, 1 − (T−s)/L) / (1+r)^T. The corrected method replaces only for service before T. The calculation covers the service register. Building demolition and disposal costs are excluded.
 
 ---
 
@@ -144,7 +115,7 @@ Applied only to building services (categories B*, C*) that have a defined EN 154
 
 **Decision:** Implement three income KPIs:
 - INC-001: Net annual income = `sum(monthly_rent * area * 12 - taxes) + sum(other_income - taxes)`
-- INC-002: Simple payback period = `LCC / net_annual_income` (years)
+- INC-002: First year-end at which cumulative undiscounted net receipts after operations cover the initial LCC investment
 - INC-003: NPV of income stream = `sum(income / (1+RR)^year)` for years 1..refPeriod
 
 **Rationale:**

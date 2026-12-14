@@ -46,6 +46,9 @@ next-env.d.ts
 CRAVEzero/*.xlsm
 CRAVEzero/*.docx
 
+# Independent LCC review raw TSV archive (review/validation PDFs are tracked)
+Revisione_LCC/Allegato_tecnico_LCC.zip
+
 # Prisma generated client
 src/generated/
 

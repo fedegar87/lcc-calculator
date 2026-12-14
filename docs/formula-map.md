@@ -1,5 +1,7 @@
 # Formula Map
 
+The table documents the historical workbook. For the default calculation in engine 1.1, including discounting, renewal boundaries, residual value and payback, see the [published calculation specification](metodo-e-verifica-LCC.md).
+
 **Source:** CRAVEzero workbook (`CRAVEzero/200512_LCC_tool_beta_v2.xlsm`)
 **Extraction date:** 2026-03-26
 **Total formulas extracted:** 23,668 cells across 7 sheets
@@ -73,14 +75,14 @@
 
 | ID | Name | Sheet | Cell(s) | Formula | Inputs | Output | Classification | Notes |
 |----|------|-------|---------|---------|--------|--------|----------------|-------|
-| RES-001 | Residual value | -- | -- | Not in Excel | cost, lifespan, ref_period, RR | residual_value | METHOD_IMPROVEMENT | ISO 15686-5. Formula: `cost * max(0, (lifespan - (refPeriod % lifespan)) / lifespan) / (1+RR)^refPeriod`. Applied to B*/C* categories only (building services with EN 15459 lifespan). Subtracted from LCC |
+| RES-001 | Residual value | -- | -- | Not in Excel | cost, lifespan, ref_period, RR | residual_value | METHOD_IMPROVEMENT | Linear remaining service life since last funded installation. Credit discounted at T and subtracted only in LCC net residual. |
 
 ### INC -- Income
 
 | ID | Name | Sheet | Cell(s) | Formula | Inputs | Output | Classification | Notes |
 |----|------|-------|---------|---------|--------|--------|----------------|-------|
 | INC-001 | Net annual income | -- | -- | Not in Excel | rents, taxes, other_income | net_annual_income | METHOD_IMPROVEMENT | `sum(monthly_rent * area * 12 - taxes) + sum(other_income - taxes)`. Excel collects data in PI rows 84-113 but never calculates |
-| INC-002 | Simple payback period | -- | -- | Not in Excel | LCC, annual_income | payback_years | METHOD_IMPROVEMENT | `LCC / net_annual_income` |
+| INC-002 | Simple payback period | -- | -- | Not in Excel | initial investment, annual net receipts and operating costs | payback_years | METHOD_IMPROVEMENT | First recovery of initial investment from undiscounted net operating receipts over the study period |
 | INC-003 | NPV of income stream | -- | -- | Not in Excel | annual_income, RR, ref_period | NPV | METHOD_IMPROVEMENT | `sum(income / (1+RR)^year)` for year 1..refPeriod |
 
 ---

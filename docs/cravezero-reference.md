@@ -309,7 +309,7 @@ These are copy-paste-ready paragraphs written from the reference above. Adjust t
 > CRAVEzero (*Cost Reduction and market Acceleration for Viable nearly zero-Energy buildings*) was a Horizon 2020 research project (2017–2020, grant agreement 741223) that tackled the single biggest objection to nZEBs: they cost too much. Across nine partners from five countries, coordinated by AEE INTEC, the project dissected 13 frontrunner buildings and produced open tools — a life-cycle cost spreadsheet, an interactive case-study dashboard, a business-model canvas and a process map — so planners can hit EPBD targets without blowing the budget.
 
 ### 11.3 "Why this calculator exists" block
-> The CRAVEzero Excel LCC tool has been downloaded thousands of times and is still the de-facto reference for ISO 15686-5 compliant life-cycle costing in the nZEB space. It is, however, a spreadsheet — hard to collaborate on, hard to audit, and limited to the modelling capacity of Excel. This web application preserves its methodology (ISO 15686-5, EN 15459, European Code of Measurement) while adding structured data entry, sensitivity analysis, variant comparison and an end-of-life module that the beta workbook never shipped.
+> LCCzero derives its cost structure from CRAVEzero. The web application includes scenario comparison, sensitivity analysis and a separate service-component residual credit. Demolition and disposal are excluded.
 
 ### 11.4 Methodology block
 Use the **8 steps** from §3 as a numbered list or timeline component. Each step is a one-line hook readers can scan in 10 seconds.
