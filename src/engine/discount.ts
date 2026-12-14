@@ -28,6 +28,9 @@ export function computeDiscountFactors(
   realRate: number,
   referencePeriod: number,
 ): number[] {
+  if (!Number.isFinite(realRate) || realRate <= -1) {
+    throw new Error('Real discount rate must be finite and greater than -100%');
+  }
   const factors = new Array<number>(referencePeriod + 1);
   factors[0] = 1.0;
   for (let year = 1; year <= referencePeriod; year++) {

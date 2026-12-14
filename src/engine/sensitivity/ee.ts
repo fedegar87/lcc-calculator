@@ -56,8 +56,8 @@ function distributionFor(output: OutputId, samples: number[]): EEDistribution {
   const p25 = percentile(sorted, 0.25);
   const p75 = percentile(sorted, 0.75);
   const iqr = p75 - p25;
-  const whiskerLow = Math.max(min, p25 - 1.5 * iqr);
-  const whiskerHigh = Math.min(max, p75 + 1.5 * iqr);
+  const whiskerLow = sorted.find(x => x >= p25 - 1.5 * iqr) ?? min;
+  const whiskerHigh = sorted.findLast(x => x <= p75 + 1.5 * iqr) ?? max;
   return {
     output,
     samples: sorted,
@@ -137,6 +137,17 @@ export function runEE(
   cfg: EEConfig,
   engineConfig: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): EEResult {
+  if (new Set(cfg.parameters).size !== cfg.parameters.length ||
+      new Set(cfg.outputs).size !== cfg.outputs.length) {
+    throw new Error('Select unique parameters and outputs');
+  }
+  if (!Number.isInteger(cfg.seed) || cfg.seed < -2147483648 || cfg.seed > 2147483647) {
+    throw new Error('Seed must be a signed 32-bit integer');
+  }
+  if (![cfg.r, cfg.rCandidates, cfg.rSamples, cfg.p].every(Number.isInteger) ||
+      cfg.p > 16 || cfg.rCandidates > 20000 || cfg.rSamples > 500) {
+    throw new Error('Invalid sampling dimensions');
+  }
   if (cfg.parameters.length < 2) {
     throw new Error('EE requires at least 2 parameters');
   }
@@ -211,8 +222,10 @@ export function runEE(
     // points[k] vs points[k-1] differ in stepOrder[k-1].
     for (let k = 1; k < results.length; k++) {
       const paramIdx = trajectory.stepOrder[k - 1];
+      // Orient each raw output difference from lower to higher input.
+      const direction = Math.sign(physical[k][paramIdx] - physical[k - 1][paramIdx]);
       for (const output of cfg.outputs) {
-        const ee = readOutput(results[k], output) - readOutput(results[k - 1], output);
+        const ee = direction * (readOutput(results[k], output) - readOutput(results[k - 1], output));
         effects.get(`${output}|${paramIdx}`)!.push(ee);
       }
     }

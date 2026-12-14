@@ -3,7 +3,7 @@ import { DEFAULT_METHOD_PROFILE } from './method-profiles';
 import type { MethodProfileId } from './method-profiles';
 export type { MethodProfileId } from './method-profiles';
 
-export const ENGINE_VERSION = '1.1.0';
+export const ENGINE_VERSION = '1.1.1';
 
 export type FormulaMode = 'excel_replica' | 'excel_bugfixed';
 export type LandCostMode = 'UNIT_PRICE' | 'TOTAL_COST';
@@ -150,6 +150,7 @@ export interface YearlyEnergyCosts {
 }
 
 export interface LCCResult {
+  referencePeriod: number;
   treatedFloorArea: number;
   // Metadata
   engineVersion: string;

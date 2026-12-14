@@ -77,7 +77,7 @@ const INTEREST_RATE: ParameterSpec = {
       max: 0.05,
       scale: 'absolute',
       distribution: 'uniform',
-      source: 'Pernetti 2021 Table 2 [FRED INTDSREZQ193N, Euro area 2009-2016]',
+      source: 'Screening assumption (0.25% to 5%, nominal)',
     },
   },
 };
@@ -112,7 +112,7 @@ const BUILDING_ELEMENT_MAINTENANCE: ParameterSpec = {
 
 const HVAC_MAINTENANCE_MULTIPLIER: ParameterSpec = {
   id: 'service.hvac.maintenancePctMultiplier',
-  label: 'Maintenance cost — HVAC services (multiplier on EN 15459 avg)',
+  label: 'Maintenance rate — all registered services',
   group: 'service',
   applicable: (input) => input.serviceComponents.length > 0,
   baseline: () => 1,
@@ -120,7 +120,7 @@ const HVAC_MAINTENANCE_MULTIPLIER: ParameterSpec = {
     const next = cloneInput(input);
     next.serviceComponents = next.serviceComponents.map((sc) => {
       const c = getEN15459Component(sc.en15459ComponentIndex);
-      const basePct = c?.maintenancePctAvg ?? null;
+      const basePct = sc.maintenancePctOverride ?? c?.maintenancePctAvg ?? null;
       if (basePct == null) return sc;
       return { ...sc, maintenancePctOverride: basePct * multiplier };
     });
@@ -135,13 +135,11 @@ const HVAC_MAINTENANCE_MULTIPLIER: ParameterSpec = {
       source: 'paper-fixed-10pct',
     },
     literature: {
-      // Spec §3.2: EN 15459 component min/max imply a ~±50% multiplier
-      // envelope when computed across the catalogue; conservative range here.
       min: 0.5,
       max: 1.5,
       scale: 'absolute',
       distribution: 'uniform',
-      source: 'EN 15459-1:2017 component min/max ranges',
+      source: 'Screening assumption (0.5 to 1.5 times the effective rate)',
     },
   },
 };
@@ -229,7 +227,17 @@ export function resolveAbsoluteBounds(
   }
   const b = spec.baseline(input);
   const endpoints = [b * (1 + bounds.min), b * (1 + bounds.max)];
+  if (endpoints.some(x => !inDomain(spec.id, x))) return null;
   return { min: Math.min(...endpoints), max: Math.max(...endpoints), bounds };
+}
+
+// Skip the whole step at a boundary. Clipping a single endpoint would
+// silently change the perturbation used in the sensitivity denominator.
+export function inDomain(id: string, value: number): boolean {
+  if (!Number.isFinite(value)) return false;
+  if (id === 'interestRate') return value >= -0.1 && value <= 0.5;
+  if (id === 'buildingElementMaintenancePercent') return value >= 0 && value <= 1;
+  return value >= 0;
 }
 
 export { cloneInput, categoryTotal, scaleCategory, CATEGORY_MAINTENANCE_MAP };

@@ -1,4 +1,6 @@
-import type { VariantInput } from './types';
+import { END_USE_PAIRS, type VariantInput } from './types';
+
+const END_USES = new Set([...END_USE_PAIRS.flat(), 'PV_PRODUCTION']);
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -89,6 +91,7 @@ export function validateVariantInput(input: VariantInput): string[] {
 
   // Energy source index: valid range 1-19
   for (const ei of input.energyInputs) {
+    if (!END_USES.has(ei.endUse)) errors.push('Unknown energy end use: ' + ei.endUse);
     if (!Number.isInteger(ei.energySourceIndex) || ei.energySourceIndex < 1 || ei.energySourceIndex > 19)
       errors.push(
         `Energy source index ${ei.energySourceIndex} out of range (1-19)`,

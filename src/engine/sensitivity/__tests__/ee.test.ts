@@ -24,8 +24,8 @@ function fixture(): VariantInput {
       { category: 'B1_HEATING', materialCost: 35_000, laborCost: 15_000, otherCost: 0 },
     ],
     serviceComponents: [
-      { name: 'Heat pump', constructionCost: 40_000, en15459ComponentIndex: 22 },
-      { name: 'MVHR', constructionCost: 20_000, en15459ComponentIndex: 35 },
+      { name: 'Air diffuser', constructionCost: 40_000, en15459ComponentIndex: 22 },
+      { name: 'Expansion vessel', constructionCost: 20_000, en15459ComponentIndex: 35 },
     ],
     buildingElementMaintenancePercent: 0.015,
     wlcInput: {
@@ -82,7 +82,7 @@ describe('runEE', () => {
     expect(() => runEE(fixture(), { ...defaultConfig, p: 3 })).toThrow();
   });
 
-  it('runs paper-faithful count: 1 baseline + r·(n+1) engine calls', () => {
+  it('runs synthetic fixture count: 1 baseline + r·(n+1) engine calls', () => {
     const result = runEE(fixture(), defaultConfig);
     const n = defaultConfig.parameters.length;
     expect(result.diagnostics.engineRuns).toBe(1 + defaultConfig.r * (n + 1));
@@ -102,7 +102,7 @@ describe('runEE', () => {
     }
   });
 
-  it('μ* for interest rate is among the top-3 (paper-faithful ranking)', () => {
+  it('μ* for interest rate is among the top-3 (synthetic fixture ranking)', () => {
     const result = runEE(fixture(), defaultConfig);
     const top3 = result.entries
       .filter((e) => e.output === 'lcc')

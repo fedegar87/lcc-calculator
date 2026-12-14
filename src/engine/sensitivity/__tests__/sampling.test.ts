@@ -8,6 +8,13 @@ import {
 } from '../sampling';
 
 describe('generateTrajectories', () => {
+  it('covers both directions and gives identical trajectories zero distance', () => {
+    const trajectories = generateTrajectories(createRng(42), 4, 4, 20);
+    const directions = trajectories.flatMap(t => t.stepOrder.map((p, k) =>
+      Math.sign(t.points[k + 1][p] - t.points[k][p])));
+    expect(new Set(directions)).toEqual(new Set([-1, 1]));
+    expect(trajectoryDistance(trajectories[0], structuredClone(trajectories[0]))).toBe(0);
+  });
   it('produces count trajectories with n+1 points in [0,1]^n', () => {
     const rng = createRng(42);
     const n = 5;

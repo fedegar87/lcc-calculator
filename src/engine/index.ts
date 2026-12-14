@@ -21,10 +21,12 @@ export type { VariantInput, LCCResult, EngineConfig, FormulaMode };
 export { DEFAULT_ENGINE_CONFIG, ENGINE_VERSION };
 
 function roundCurrency(v: number): number {
+  if (!Number.isFinite(v * 100)) throw new Error('Calculation exceeds the supported monetary range');
   return Math.round(v * 100) / 100;
 }
 
 function roundRate(v: number): number {
+  if (!Number.isFinite(v * 10000)) throw new Error('Calculation exceeds the supported ratio range');
   return Math.round(v * 10000) / 10000;
 }
 
@@ -107,6 +109,7 @@ export function calculateLCC(
   // 8. ASSEMBLE with output rounding (2dp EUR, 4dp rates)
   return {
     engineVersion: ENGINE_VERSION,
+    referencePeriod: input.referencePeriod,
     treatedFloorArea: input.treatedFloorArea,
     formulaMode: engineConfig.formulaMode,
     methodProfile:

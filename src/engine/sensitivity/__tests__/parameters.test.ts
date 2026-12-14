@@ -34,9 +34,9 @@ function fixture(): VariantInput {
       { category: 'B1_HEATING', materialCost: 35_000, laborCost: 15_000, otherCost: 0 },
     ],
     serviceComponents: [
-      { name: 'Heat pump', constructionCost: 40_000, en15459ComponentIndex: 22 },
-      { name: 'MVHR', constructionCost: 20_000, en15459ComponentIndex: 35 },
-      { name: 'PV', constructionCost: 25_000, en15459ComponentIndex: 60 },
+      { name: 'Air diffuser', constructionCost: 40_000, en15459ComponentIndex: 22 },
+      { name: 'Expansion vessel', constructionCost: 20_000, en15459ComponentIndex: 35 },
+      { name: 'Stainless steel pipe', constructionCost: 25_000, en15459ComponentIndex: 60 },
     ],
     buildingElementMaintenancePercent: 0.015,
     wlcInput: {

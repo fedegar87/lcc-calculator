@@ -8,7 +8,7 @@ import type {
   OutputId,
   ParameterId,
 } from './types';
-import { getParameterSpec } from './parameters';
+import { getParameterSpec, inDomain } from './parameters';
 import { perturb } from './perturbation';
 
 function readOutput(result: LCCResult, output: OutputId): number {
@@ -26,7 +26,11 @@ export function runDSA(
   cfg: DSAConfig,
   engineConfig: EngineConfig = DEFAULT_ENGINE_CONFIG,
 ): DSAResult {
-  if (cfg.delta <= 0 || cfg.delta >= 1) {
+  if (new Set(cfg.parameters).size !== cfg.parameters.length ||
+      new Set(cfg.outputs).size !== cfg.outputs.length) {
+    throw new Error('Select unique parameters and outputs');
+  }
+  if (!Number.isFinite(cfg.delta) || cfg.delta <= 0 || cfg.delta >= 1) {
     throw new Error(`DSA delta must be in (0, 1), got ${cfg.delta}`);
   }
   if (cfg.parameters.length === 0) {
@@ -67,6 +71,10 @@ export function runDSA(
     const plusInput = baselineInput * (1 + cfg.delta);
     const minusInput = baselineInput * (1 - cfg.delta);
 
+    if (!inDomain(paramId, plusInput) || !inDomain(paramId, minusInput)) {
+      skipped.push(paramId);
+      continue;
+    }
     const plusResult = calculateLCC(
       perturb(input, [{ spec, value: plusInput }]),
       engineConfig,

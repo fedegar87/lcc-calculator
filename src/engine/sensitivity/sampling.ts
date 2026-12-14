@@ -10,9 +10,7 @@ export interface Trajectory {
 }
 
 /** Generate `count` random Morris trajectories at `p` levels in n dimensions.
- *  Each trajectory increments one parameter at a time by delta = p/(2(p-1)).
- *  Base point coords are picked from the lower half of the level grid so
- *  base + delta stays inside [0,1]. */
+ *  Each coordinate moves once by ±p/(2(p-1)), on a seeded grid. */
 export function generateTrajectories(
   rng: SeededRng,
   n: number,
@@ -38,11 +36,12 @@ export function generateTrajectories(
     for (let i = 0; i < n; i++) {
       base[i] = baseLevels[rng.nextInt(baseLevels.length)];
     }
+    const directions = base.map(() => rng.nextInt(2) === 0 ? 1 : -1);
     const stepOrder = shuffle(rng, range(n));
-    const points: number[][] = [base.slice()];
-    const current = base.slice();
+    const current = base.map((x, i) => directions[i] === 1 ? x : x + delta);
+    const points: number[][] = [current.slice()];
     for (const paramIdx of stepOrder) {
-      current[paramIdx] = current[paramIdx] + delta;
+      current[paramIdx] = directions[paramIdx] === 1 ? base[paramIdx] + delta : base[paramIdx];
       points.push(current.slice());
     }
     trajectories.push({ points, stepOrder });
@@ -53,6 +52,7 @@ export function generateTrajectories(
 /** Sum of Euclidean distances between every pair of points across two
  *  trajectories (paper Eq. 8). O((n+1)^2 · n). */
 export function trajectoryDistance(a: Trajectory, b: Trajectory): number {
+  if (a.points.every((point, i) => point.every((x, j) => x === b.points[i]?.[j]))) return 0;
   let total = 0;
   for (const pa of a.points) {
     for (const pb of b.points) {
