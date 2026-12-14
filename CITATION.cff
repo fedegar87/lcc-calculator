@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Please cite this demonstration by version and acknowledge the CRAVEzero project."
+title: "LCCzero"
+type: software
+version: 1.1.1
+authors:
+  - family-names: Garzia
+    given-names: Federico
+    affiliation: Eurac Research
+    orcid: "https://orcid.org/0000-0002-8583-5212"
+repository-code: "https://github.com/fedegar87/lcc-calculator"
+abstract: "Financial building life-cycle cost calculator derived from CRAVEzero, funded by the European Union's Horizon 2020 programme under Grant Agreement No. 741223."
+references:
+  - type: article
+    title: "Sensitivity analysis as support for reliable life cycle cost evaluation applied to eleven nearly zero-energy buildings in Europe"
+    authors:
+      - family-names: Pernetti
+        given-names: Roberta
+      - family-names: Garzia
+        given-names: Federico
+      - family-names: Filippi Oberegger
+        given-names: Ulrich
+    journal: "Sustainable Cities and Society"
+    volume: 74
+    year: 2021
+    doi: "10.1016/j.scs.2021.103139"
