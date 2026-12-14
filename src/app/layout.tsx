@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/inter/latin.css";
+import "@fontsource-variable/inter";
 import { ThemeProvider } from "next-themes";
 import { TRPCReactProvider } from "@/server/trpc/client";
 import { TooltipProvider } from "@/components/ui/tooltip";
