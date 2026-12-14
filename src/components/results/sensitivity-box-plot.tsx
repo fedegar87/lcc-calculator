@@ -1,15 +1,5 @@
 "use client";
 
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ErrorBar,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 
 interface BoxRow {
   output: string;
@@ -34,80 +24,32 @@ const eurFormatter = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
 });
 
-/** Box plot of the LCC distribution sampled by EE — paper Fig. 5.
- *  Recharts has no native box-plot; we render the IQR as a thin Bar
- *  (p25 -> p75) with ErrorBar extending to the whiskers, and overlay
- *  a median tick using a second translucent Bar at [median, median]. */
+/** The same scale applies to all observations of a given output. */
 export function SensitivityBoxPlot({ rows }: SensitivityBoxPlotProps) {
-  if (rows.length === 0) return null;
-
-  const enriched = rows.map((r) => ({
-    ...r,
-    iqrBase: r.p25,
-    iqrHeight: r.p75 - r.p25,
-    whiskers: [r.median - r.whiskerLow, r.whiskerHigh - r.median] as [
-      number,
-      number,
-    ],
-  }));
-
-  return (
-    <ResponsiveContainer width="100%" height={Math.max(280, rows.length * 80)}>
-      <BarChart
-        layout="vertical"
-        data={enriched}
-        margin={{ top: 16, right: 32, bottom: 24, left: 96 }}
-      >
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-        <XAxis
-          type="number"
-          tickFormatter={(v: number) => eurFormatter.format(v)}
-          tick={{ fontSize: 11 }}
-        />
-        <YAxis
-          type="category"
-          dataKey="label"
-          width={92}
-          tick={{ fontSize: 11 }}
-        />
-        <Tooltip
-          contentStyle={{
-            background: "hsl(var(--popover))",
-            border: "1px solid hsl(var(--border))",
-            borderRadius: 8,
-            fontSize: 12,
-          }}
-          formatter={(value: unknown, name) => {
-            const num = typeof value === "number" ? value : Number(value);
-            return [eurFormatter.format(num), name];
-          }}
-        />
-        <Bar
-          dataKey="iqrHeight"
-          stackId="iqr"
-          fill="transparent"
-          stroke="transparent"
-          isAnimationActive={false}
-          name="(offset)"
-        />
-        <Bar
-          dataKey="median"
-          fill="#3b82f6"
-          fillOpacity={0.6}
-          name="Median"
-          isAnimationActive={false}
-        >
-          <ErrorBar
-            dataKey="whiskers"
-            width={6}
-            strokeWidth={1.5}
-            stroke="hsl(var(--foreground))"
-            direction="x"
-          />
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
-  );
+  return rows.map(row => {
+    const { min, max, p25, p75, median, whiskerLow, whiskerHigh } = row;
+    const pos = (v: number) => min === max ? 300 : 10 + 580 * (v - min) / (max - min);
+    return (
+      <figure key={row.output} className="space-y-2 py-3 text-xs">
+        <figcaption className="flex flex-wrap justify-between gap-2">
+          <strong>{row.label}</strong>
+          <span>Q1 {eurFormatter.format(p25)} · Median {eurFormatter.format(median)} · Q3 {eurFormatter.format(p75)}</span>
+        </figcaption>
+        <svg viewBox="0 0 600 50" role="img" aria-label={row.label + " quartiles and whiskers"} className="w-full">
+          <g stroke="currentColor" strokeWidth="1.5">
+            <line x1={pos(whiskerLow)} x2={pos(whiskerHigh)} y1="25" y2="25" />
+            {[whiskerLow, whiskerHigh].map((x, i) =>
+              <line key={i} x1={pos(x)} x2={pos(x)} y1="14" y2="36" />)}
+            <rect x={pos(p25)} width={Math.max(1, pos(p75) - pos(p25))} y="6" height="38" fill="#93c5fd" />
+            <line x1={pos(median)} x2={pos(median)} y1="6" y2="44" stroke="#1e3a8a" strokeWidth="3" />
+          </g>
+        </svg>
+        <div className="flex justify-between text-muted-foreground">
+          <span>Min {eurFormatter.format(min)}</span><span>Max {eurFormatter.format(max)}</span>
+        </div>
+      </figure>
+    );
+  });
 }
 
 export type { BoxRow };

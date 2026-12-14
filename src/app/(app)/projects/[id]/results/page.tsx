@@ -33,7 +33,8 @@ import {
   Check,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { FormulaMode } from "@/engine/types";
+import { downloadBase64File } from "@/lib/download";
+import { resultCsv } from "@/lib/results/report";
 
 const ResultsAuditView = dynamic(() =>
   import("@/components/results/results-audit-view").then(
@@ -63,32 +64,6 @@ function downloadTextFile(content: string, fileName: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
-function downloadBase64File(data: string, fileName: string, mimeType: string) {
-  const binary = atob(data);
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  const blob = new Blob([bytes], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function toCsvRows(rows: Array<Record<string, string | number>>) {
-  if (rows.length === 0) return "";
-  const headers = Object.keys(rows[0]);
-  const escapeValue = (value: string | number) =>
-    `"${String(value).replaceAll('"', '""')}"`;
-
-  return [
-    headers.join(","),
-    ...rows.map((row) =>
-      headers.map((header) => escapeValue(row[header])).join(",")
-    ),
-  ].join("\n");
-}
-
 export default function ResultsPage() {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
@@ -96,25 +71,24 @@ export default function ResultsPage() {
   const [view, setView] = useState<
     "dashboard" | "compare" | "audit" | "sensitivity"
   >("dashboard");
-  const [formulaMode, setFormulaMode] =
-    useState<FormulaMode>("excel_bugfixed");
+  const formulaMode = "excel_bugfixed";
 
   const projectId = params.id;
 
-  const { data: project } = useQuery(
+  const { data: project, error: projectError } = useQuery(
     trpc.project.getById.queryOptions({ projectId })
   );
 
-  const variantId = searchParams.get("v") ?? project?.variants[0]?.id ?? "";
+  const requested = searchParams.get("v");
+  const selected = requested === null
+    ? project?.variants.find(v => v.label === "BASE") ?? project?.variants[0]
+    : project?.variants.find(v => v.id === requested);
+  const variantId = selected?.id ?? "";
 
   const resultQuery = useQuery({
-    ...trpc.calculation.calculate.queryOptions({ variantId, formulaMode }),
+    ...trpc.calculation.calculate.queryOptions({ projectId, variantId, formulaMode }),
     enabled: Boolean(variantId),
   });
-
-  const variantLabelForExport =
-    project?.variants.find((variantRecord) => variantRecord.id === variantId)
-      ?.label ?? "BASE";
 
   const variants = useMemo(
     () =>
@@ -155,43 +129,6 @@ export default function ResultsPage() {
     })
   );
 
-  const exportRows =
-    resultQuery.data == null
-      ? []
-      : [
-          { Metric: "LCC", Amount: resultQuery.data.lcc },
-          { Metric: "WLC", Amount: resultQuery.data.wlc },
-          { Metric: "Design costs", Amount: resultQuery.data.designCosts },
-          {
-            Metric: "Construction",
-            Amount: resultQuery.data.totalConstruction,
-          },
-          {
-            Metric: "Operation and maintenance",
-            Amount: resultQuery.data.operationAndMaintenance,
-          },
-          {
-            Metric: "Non-construction",
-            Amount: resultQuery.data.nonConstructionCosts,
-          },
-          {
-            Metric: "Formula mode",
-            Amount: formulaMode,
-          },
-          {
-            Metric: "Method profile",
-            Amount: resultQuery.data.methodProfile,
-          },
-          {
-            Metric: "Residual value",
-            Amount: resultQuery.data.residualValue,
-          },
-          {
-            Metric: "LCC net residual",
-            Amount: resultQuery.data.lccNetResidual,
-          },
-        ];
-
   function handleExportJson() {
     if (!resultQuery.data) {
       toast.error("No calculation data available.");
@@ -206,13 +143,13 @@ export default function ResultsPage() {
   }
 
   function handleExportCsv() {
-    if (exportRows.length === 0) {
+    if (!resultQuery.data) {
       toast.error("No calculation data available.");
       return;
     }
 
     downloadTextFile(
-      toCsvRows(exportRows),
+      resultCsv(resultQuery.data),
       `${project?.name ?? "project"}-${activeVariantLabel.toLowerCase().replaceAll(" ", "-")}-${formulaMode}-results.csv`,
       "text/csv;charset=utf-8"
     );
@@ -221,7 +158,7 @@ export default function ResultsPage() {
   function handleExportPdf() {
     exportPdf.mutate({
       projectId,
-      variantLabel: variantLabelForExport as "BASE" | "VARIANT_1" | "VARIANT_2",
+      variantId,
       formulaMode,
     });
   }
@@ -229,11 +166,14 @@ export default function ResultsPage() {
   function handleExportExcel() {
     exportExcel.mutate({
       projectId,
-      variantLabel: variantLabelForExport as "BASE" | "VARIANT_1" | "VARIANT_2",
+      variantId,
       formulaMode,
     });
   }
 
+  if (projectError || (project && !selected)) {
+    return <p role="alert">This project or scenario is unavailable. <Link className="underline" href="/projects">Return to projects</Link></p>;
+  }
   if (!variantId || !project) {
     return (
       <div className="space-y-4">
@@ -351,28 +291,6 @@ export default function ResultsPage() {
               <DropdownMenuSeparator />
 
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Calculation Engine</DropdownMenuLabel>
-                <DropdownMenuItem
-                  onClick={() => setFormulaMode("excel_bugfixed")}
-                >
-                  Project LCC (corrected method)
-                  {formulaMode === "excel_bugfixed" && (
-                    <Check className="ml-auto size-4" />
-                  )}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setFormulaMode("excel_replica")}
-                >
-                  Legacy workbook conventions
-                  {formulaMode === "excel_replica" && (
-                    <Check className="ml-auto size-4" />
-                  )}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-
-              <DropdownMenuSeparator />
-
-              <DropdownMenuGroup>
                 <DropdownMenuLabel>Raw Data Export</DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={handleExportCsv}
@@ -435,7 +353,7 @@ export default function ResultsPage() {
             formulaMode={formulaMode}
           />
         ) : (
-          <SensitivityView
+          <SensitivityView key={variantId} canSave={project.canEdit}
             projectId={projectId}
             variantId={variantId}
             formulaMode={formulaMode}

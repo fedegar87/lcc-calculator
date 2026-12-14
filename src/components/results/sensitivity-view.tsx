@@ -30,7 +30,6 @@ import {
   SensitivityBoxPlot,
   type BoxRow,
 } from "./sensitivity-box-plot";
-import type { FormulaMode } from "@/engine/types";
 
 const PAPER_TOP4 = [
   "interestRate",
@@ -74,9 +73,10 @@ interface EEDistributionView {
 }
 
 interface SensitivityViewProps {
+  canSave: boolean;
   projectId: string;
   variantId: string;
-  formulaMode: FormulaMode;
+  formulaMode: "excel_bugfixed";
 }
 
 const dateFormatter = new Intl.DateTimeFormat("en-GB", {
@@ -85,6 +85,8 @@ const dateFormatter = new Intl.DateTimeFormat("en-GB", {
 });
 
 export function SensitivityView({
+  projectId,
+  canSave,
   variantId,
   formulaMode,
 }: SensitivityViewProps) {
@@ -99,6 +101,7 @@ export function SensitivityView({
     entries: EEEntryView[];
     distribution: EEDistributionView[];
     scheme: "fixedPct" | "literature";
+    seed: number | null;
     elapsedMs: number;
     engineRuns: number;
   } | null>(null);
@@ -132,6 +135,7 @@ export function SensitivityView({
         setLastEE({
           entries: payload.entries,
           distribution: payload.distribution,
+          seed: run.seed,
           scheme: diag.variationScheme ?? "literature",
           elapsedMs: diag.elapsedMs,
           engineRuns: diag.engineRuns,
@@ -146,7 +150,7 @@ export function SensitivityView({
   }
 
   const parametersQuery = useQuery(
-    trpc.sensitivity.listParameters.queryOptions({ variantId, formulaMode }),
+    trpc.sensitivity.listParameters.queryOptions({ projectId, variantId, formulaMode }),
   );
 
   const runsQuery = useQuery(
@@ -156,6 +160,7 @@ export function SensitivityView({
   const runDSA = useMutation(
     trpc.sensitivity.runDSA.mutationOptions({
       onSuccess: (data) => {
+        if (data.diagnostics.skippedParameters.length) toast.info("Skipped parameters outside the valid range or with zero baseline.");
         setLastRun({
           entries: data.entries,
           baselineOutput: data.baseline.lcc,
@@ -180,6 +185,7 @@ export function SensitivityView({
         setLastEE({
           entries: data.entries,
           distribution: data.distribution,
+          seed: data.diagnostics.seed,
           scheme: data.diagnostics.variationScheme,
           elapsedMs: data.diagnostics.elapsedMs,
           engineRuns: data.diagnostics.engineRuns,
@@ -211,11 +217,12 @@ export function SensitivityView({
   function handleQuickRun() {
     if (top4Available.length === 0) {
       toast.error(
-        "None of the paper's top-4 parameters apply to this variant. Add structural costs or service components first.",
+        "None of the quick-run parameters apply to this variant. Add structural costs or service components first.",
       );
       return;
     }
     runDSA.mutate({
+      projectId,
       variantId,
       parameters: top4Available as unknown as string[],
       outputs: ["lcc"],
@@ -230,6 +237,7 @@ export function SensitivityView({
       return;
     }
     runDSA.mutate({
+      projectId,
       variantId,
       parameters: allParamIds,
       outputs: ["lcc"],
@@ -246,6 +254,7 @@ export function SensitivityView({
       return;
     }
     runEE.mutate({
+      projectId,
       variantId,
       parameters: allParamIds,
       outputs: ["lcc"],
@@ -322,10 +331,11 @@ export function SensitivityView({
           <div className="max-w-2xl space-y-2">
             <h2 className="text-base font-semibold">Sensitivity analysis</h2>
             <p className="text-sm text-muted-foreground">
-              Local one-at-a-time DSA at ±10% per Pernetti et al. 2021. The
-              paper&apos;s top-4 dominant parameters (interest rate, structural
-              construction cost, building-element maintenance, HVAC maintenance)
-              account for ~26% of LCC variability across 11 nZEB case studies.
+              Change one input at a time by ±10% to screen its effect on LCC.
+              The quick run checks interest, structural cost and maintenance of
+              building elements and registered services. Zero inputs and steps
+              outside the allowed range are skipped.
+              {!canSave && " This read-only example does not save analyses."}
             </p>
           </div>
           <ReferenceButton
@@ -348,7 +358,7 @@ export function SensitivityView({
             ) : (
               <Sparkles className="size-4" />
             )}
-            Quick run — paper top 4 ({top4Available.length} available)
+            Quick run ({top4Available.length} available)
           </Button>
           <Button
             type="button"
@@ -387,7 +397,7 @@ export function SensitivityView({
               ) : (
                 <Sparkles className="size-4" />
               )}
-              EE — literature bounds ({allParamIds.length} params)
+              EE — mixed bounds ({allParamIds.length} params)
             </Button>
             <Button
               type="button"
@@ -401,8 +411,9 @@ export function SensitivityView({
             </Button>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            EE runs r·(n+1) ≈ {allParamIds.length > 0 ? 10 * (allParamIds.length + 1) : 0}{" "}
-            engine evaluations and is reproducible under seed=42.
+            Up to {1 + 10 * (allParamIds.length + 1)} evaluations including the baseline, seed 42.
+            Mixed bounds use 0.25–5% interest, 1–2% building maintenance, 0.5–1.5 times
+            service maintenance and ±10% for construction costs. Effects are changes in euros per grid step.
           </p>
         </div>
       </GlassCard>
@@ -436,7 +447,7 @@ export function SensitivityView({
           <GlassCard>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-sm font-medium text-muted-foreground">
-                Elementary Effects — μ* vs σ ({lastEE.scheme} bounds)
+                Elementary Effects — μ* vs σ ({lastEE.scheme === "literature" ? "mixed bounds" : "±10%"}, seed {lastEE.seed ?? "unknown"})
               </h3>
               <div className="flex items-center gap-1 text-[11px]">
                 <button
@@ -475,18 +486,18 @@ export function SensitivityView({
 
           <GlassCard>
             <h3 className="mb-2 text-sm font-medium text-muted-foreground">
-              LCC distribution (paper Fig. 5) — {lastEE.engineRuns} runs
+              Sampled LCC values — {lastEE.engineRuns} runs
             </h3>
             <SensitivityBoxPlot rows={eeBoxRows} />
             <p className="mt-1 text-[11px] text-muted-foreground">
               Box = IQR (25th–75th percentile). Whiskers clipped to
-              ±1.5·IQR. Bar height encodes the median.
+              the most extreme observations within 1.5 × IQR. The line marks the median.
             </p>
           </GlassCard>
         </>
       ) : null}
 
-      <GlassCard>
+      {canSave && <GlassCard>
         <h3 className="mb-3 text-sm font-medium text-muted-foreground">
           Run history
         </h3>
@@ -524,7 +535,7 @@ export function SensitivityView({
         ) : (
           <p className="text-xs text-muted-foreground">No runs yet.</p>
         )}
-      </GlassCard>
+      </GlassCard>}
     </div>
   );
 }

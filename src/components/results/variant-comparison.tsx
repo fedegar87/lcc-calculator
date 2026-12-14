@@ -10,8 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ArrowUp, ArrowUpDown, Award } from "lucide-react";
 import * as motion from "motion/react-client";
 import type { LCCResult } from "@/engine/types";
-import type { FormulaMode } from "@/engine/types";
 import { UNITS } from "@/lib/units";
+import { comparable } from "@/lib/results/report";
 import { cn } from "@/lib/utils";
 
 const LCCStackedBar = dynamic(() =>
@@ -44,7 +44,7 @@ const eurFormatter = new Intl.NumberFormat("en-US", {
 interface VariantComparisonProps {
   projectId: string;
   variants: { id: string; label: string }[];
-  formulaMode: FormulaMode;
+  formulaMode: "excel_bugfixed";
 }
 
 interface TableRow {
@@ -268,7 +268,7 @@ const stagger = {
 };
 
 export function VariantComparison({
-  projectId: _projectId,
+  projectId,
   variants,
   formulaMode,
 }: VariantComparisonProps) {
@@ -279,7 +279,7 @@ export function VariantComparison({
   // parallel individual queries are simpler and equally performant.
   const results = useQueries({
     queries: variants.map((v) =>
-      trpc.calculation.calculate.queryOptions({ variantId: v.id, formulaMode })
+      trpc.calculation.calculate.queryOptions({ projectId, variantId: v.id, formulaMode })
     ),
   });
 
@@ -301,6 +301,8 @@ export function VariantComparison({
     }
   }
 
+  const canRank = successfulVariants.length === variants.length &&
+    comparable(successfulVariants.map(entry => entry.result));
   const comparisonWinners = [
     {
       metric: "Lowest LCC",
@@ -349,7 +351,11 @@ export function VariantComparison({
 
   return (
     <div className="space-y-6">
-      {successfulVariants.length > 1 ? (
+      <p className="text-sm text-muted-foreground">
+        {canRank ? "Check that service levels, price year and tax treatment match before comparing." :
+          "Ranking requires complete scenarios with positive construction costs, the same treated floor area and the same study period."}
+      </p>
+      {canRank ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {comparisonWinners.map((item) => (
             <GlassCard key={item.metric} className="space-y-1">
@@ -367,7 +373,7 @@ export function VariantComparison({
         </div>
       ) : null}
 
-      {successfulVariants.length > 1 ? (
+      {canRank ? (
         <ComparisonTable variants={successfulVariants} />
       ) : null}
 
@@ -404,7 +410,7 @@ export function VariantComparison({
           const result = query.data;
           if (!result) return null;
           const isLCCWinner =
-            successfulVariants.length > 1 &&
+            canRank &&
             result.lcc ===
               Math.min(...successfulVariants.map((entry) => entry.result.lcc));
 
@@ -463,16 +469,7 @@ export function VariantComparison({
                   ))}
                 </div>
 
-                <div className="rounded-xl border bg-muted/20 p-3 text-sm">
-                  <div className="font-medium">Variant callout</div>
-                  <p className="mt-1 text-muted-foreground">
-                    {successfulVariants.length > 1 &&
-                    result.lcc ===
-                      Math.min(...successfulVariants.map((entry) => entry.result.lcc))
-                      ? "This variant currently has the lowest LCC."
-                      : "Use the grouped chart and winner cards above to compare this option against the others."}
-                  </p>
-                </div>
+                <p className="text-sm text-muted-foreground">{result.referencePeriod} years · {result.treatedFloorArea} m²</p>
               </GlassCard>
             </motion.div>
           );
@@ -480,7 +477,7 @@ export function VariantComparison({
       </div>
 
       {/* Full-width grouped bar chart */}
-      {successfulVariants.length > 1 && (
+      {canRank && (
         <motion.div
           custom={variants.length}
           initial="hidden"

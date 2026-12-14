@@ -202,7 +202,7 @@ export async function buildExcelWorkbook(
     ["Design Costs", result.designCosts],
     ["Construction", result.totalConstruction],
     ["Energy Consumed", result.energyConsumed],
-    ["Energy Produced (PV)", result.energyProduced],
+    ["PV credit", -result.energyProduced || 0],
     ["Maintenance", result.maintenanceAtRefPeriod],
     ["Operation & Maintenance", result.operationAndMaintenance],
     ["Site Management", result.buildingSiteManagement],

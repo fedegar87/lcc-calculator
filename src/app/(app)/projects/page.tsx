@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@/server/trpc/client";
@@ -71,7 +72,7 @@ export default function ProjectsPage() {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const { data: projects, isPending } = useQuery(
+  const { data: projects, isPending, error, refetch } = useQuery(
     trpc.project.list.queryOptions()
   );
 
@@ -125,7 +126,7 @@ export default function ProjectsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your life-cycle cost analyses
+            Projects are stored on the server. Export your results before your guest session ends or you clear cookies.
           </p>
         </div>
 
@@ -240,13 +241,13 @@ export default function ProjectsPage() {
         </GlassCard>
       )}
 
+      {error && <p role="alert">Failed to load projects. <Button type="button" variant="outline" onClick={() => refetch()}>Retry</Button></p>}
       {projects && projects.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((project) => (
+            <Link key={project.id} href={`/projects/${project.id}/info`} className="rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
             <GlassCard
-              key={project.id}
-              className="group cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-slate-300 dark:hover:border-white/20"
-              onClick={() => router.push(`/projects/${project.id}/info`)}
+              className="group h-full cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-slate-300 dark:hover:border-white/20"
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-semibold text-base leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
@@ -258,7 +259,7 @@ export default function ProjectsPage() {
                       variant="outline"
                       className="border-fin-200 bg-fin-50 text-fin-700 dark:border-fin-700/50 dark:bg-fin-950/60 dark:text-fin-300"
                     >
-                      CRAVEzero sample
+                      Read-only example
                     </Badge>
                   ) : null}
                   <Badge variant="secondary" className="shadow-2xs">
@@ -289,6 +290,7 @@ export default function ProjectsPage() {
                 </span>
               </div>
             </GlassCard>
+            </Link>
           ))}
         </div>
       )}

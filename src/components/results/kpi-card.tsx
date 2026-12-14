@@ -60,7 +60,7 @@ export function KPICard({
     baseValue !== 0
   ) {
     absoluteDelta = value - baseValue;
-    delta = absoluteDelta / baseValue;
+    delta = absoluteDelta / Math.abs(baseValue);
   }
   const isImprovement =
     delta == null

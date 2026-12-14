@@ -271,6 +271,13 @@ export function LCCReport({
           </View>
         )}
 
+        {result.income && (
+          <View wrap={false}>
+            <Text>Annual net receipts {eurFmt.format(result.income.netAnnualIncome)} · Present value {eurFmt.format(result.income.npvIncomeStream)}</Text>
+            <Text>Net present value {eurFmt.format(result.income.netPresentValue)} (receipts less LCC, excluding WLC extras and residual)</Text>
+          </View>
+        )}
+
         {/* Charts */}
         <Text style={styles.sectionTitle}>LCC Cost Breakdown</Text>
         <Image

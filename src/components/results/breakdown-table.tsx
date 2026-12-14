@@ -218,13 +218,11 @@ export function WLCBreakdownTable(props: WLCBreakdownProps) {
                     : "text-foreground"
               }`}
             >
-              {row.negate && row.value !== 0 ? "-" : ""}
-              {eurFormatter.format(Math.abs(row.value))}
+              {eurFormatter.format((row.negate && row.value ? -row.value : row.value))}
             </TableCell>
             {showPerM2 && (
               <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-                {row.negate && row.value !== 0 ? "-" : ""}
-                {perM2Formatter.format(Math.abs(row.value) / tfa)}
+                {perM2Formatter.format((row.negate && row.value ? -row.value : row.value) / tfa)}
               </TableCell>
             )}
           </TableRow>

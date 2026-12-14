@@ -15,7 +15,7 @@ import { ChartSkeleton } from "@/components/ui/chart-skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AlertCircle, BarChart3, RefreshCw } from "lucide-react";
 import * as motion from "motion/react-client";
-import type { LCCResult, FormulaMode } from "@/engine/types";
+import type { LCCResult } from "@/engine/types";
 import { UNITS } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ const CostEvolutionLine = dynamic(
 interface ResultsDashboardProps {
   variantId: string;
   projectId: string;
-  formulaMode?: FormulaMode;
+  formulaMode?: "excel_bugfixed";
   resultOverride?: LCCResult | null;
   skipQuery?: boolean;
   loadingOverride?: boolean;
@@ -146,7 +146,7 @@ export function ResultsDashboard({
   const trpc = useTRPC();
 
   const { data, isPending, error, refetch } = useQuery({
-    ...trpc.calculation.calculate.queryOptions({ variantId, formulaMode }),
+    ...trpc.calculation.calculate.queryOptions({ projectId, variantId, formulaMode }),
     enabled: !skipQuery && !resultOverride,
   });
   const { data: project } = useQuery({
@@ -160,6 +160,7 @@ export function ResultsDashboard({
   const isBaseVariant = baseVariantId === variantId;
   const { data: baseResult } = useQuery({
     ...trpc.calculation.calculate.queryOptions({
+      projectId,
       variantId: baseVariantId ?? variantId,
       formulaMode,
     }),
@@ -314,7 +315,7 @@ export function ResultsDashboard({
       </div>
 
       {/* Optional Income & Payback Strip if Income is enabled */}
-      {result.income && result.income.netAnnualIncome > 0 && (
+      {result.income && (
         <GlassCard className="flex flex-wrap items-center justify-between gap-4 py-3 px-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Income & Profitability Indicators
@@ -334,12 +335,15 @@ export function ResultsDashboard({
                 </strong>
               </div>
             )}
+            {result.income.simplePaybackYears == null && <span>Payback exceeds study period</span>}
             <div>
-              <span className="text-muted-foreground">Income NPV: </span>
+              <span className="text-muted-foreground">Present value of receipts: </span>
               <strong className="tabular-nums">
                 €{Math.round(result.income.npvIncomeStream).toLocaleString("en-US")}
               </strong>
             </div>
+            <div>Net present value <strong className="tabular-nums">€{Math.round(result.income.netPresentValue).toLocaleString("en-US")}</strong></div>
+            <p className="text-xs text-muted-foreground">Net present value equals discounted receipts less LCC. Land, other WLC charges and the residual credit are excluded.</p>
           </div>
         </GlassCard>
       )}

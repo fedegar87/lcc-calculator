@@ -39,7 +39,7 @@ export function renderLCCStackedBarPng(result: LCCResult) {
   chart += `<path d="M${scale(0)} 57v60" stroke="#333"/>
     <text x="55" y="139">${euro.format(low)}</text>
     <text x="540" y="139" text-anchor="end">${euro.format(high)}</text>
-    <text x="25" y="173">Net LCC: EUR ${euro.format(result.lcc)}</text>`;
+    <text x="25" y="173">LCC before residual: EUR ${euro.format(result.lcc)}</text>`;
   return png(chart + legend(["Design", "Construction", "O&amp;M", "Site management"]));
 }
 
