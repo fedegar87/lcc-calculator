@@ -6,12 +6,17 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient() {
+  const connectionString = process.env.DATABASE_URL!;
+  // The driver adapter creates a pg pool. Honour Prisma's optional pool limit
+  // for small deployments and single-connection test databases.
+  const limit = Number(new URL(connectionString).searchParams.get("connection_limit"));
   const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL!,
+    connectionString,
+    ...(Number.isSafeInteger(limit) && limit > 0 ? { max: limit } : {}),
   });
   return new PrismaClient({ adapter });
 }
 
 export const prisma = globalForPrisma.prisma ?? createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+globalForPrisma.prisma = prisma;

@@ -19,6 +19,10 @@ const t = initTRPC
   .context<Awaited<ReturnType<typeof createTRPCContext>>>()
   .create({
     transformer: superjson,
+    errorFormatter({ shape, error }) {
+      if (error.code !== "INTERNAL_SERVER_ERROR") return shape;
+      return { ...shape, message: "The request could not be completed. Please retry." };
+    },
   });
 
 export const createTRPCRouter = t.router;
