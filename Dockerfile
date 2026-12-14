@@ -26,7 +26,9 @@ RUN npm prune --omit=dev
 
 # ---- runner -------------------------------------------------------------
 FROM node:24-alpine AS runner
-RUN apk add --no-cache libc6-compat openssl
+# Sharp rasterises SVG labels in PDF charts using system fonts, not the web font.
+RUN apk add --no-cache libc6-compat openssl fontconfig font-dejavu \
+    && fc-match sans-serif | grep -q DejaVuSans
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1

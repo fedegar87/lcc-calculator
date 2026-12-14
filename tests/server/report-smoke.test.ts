@@ -1,4 +1,5 @@
 import { renderToBuffer } from '@react-pdf/renderer';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { calculateLCC } from '@/engine';
 import { renderCostEvolutionPng, renderLCCStackedBarPng } from '@/server/export/chart-renderer';
@@ -11,6 +12,17 @@ describe('PDF export', () => {
     const [stackedBar, costEvolution] = await Promise.all([
       renderLCCStackedBarPng(result), renderCostEvolutionPng(result),
     ]);
+    // At 144 dpi the top-left title area contains only text on white.
+    // Missing fonts can leave blank labels or identical placeholder boxes.
+    const titles: Buffer[] = [];
+    for (const [image, top] of [[stackedBar, 36], [costEvolution, 12]] as const) {
+      const title = await sharp(image)
+        .extract({ left: 50, top, width: 100, height: 32 })
+        .greyscale().raw().toBuffer();
+      expect(title.some(pixel => pixel < 200)).toBe(true);
+      titles.push(title);
+    }
+    expect(titles[0].equals(titles[1])).toBe(false);
     const report = LCCReport({
       result, chartImages: { stackedBar, costEvolution }, generatedAt: '2026-12-03',
       project: { name: 'Validation', city: null }, variant: { label: 'BASE' },
