@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createTRPCRouter, protectedProcedure } from "../init";
-import type { PrismaClient } from "../../../generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
+import { lockVariant, notFound, projectScope, requireEditableVariant } from "../middleware/auth";
+import { amount, id, optionalAmount } from "./_input";
 import { d, resolveDetailCost } from "./_shared";
 
 const COST_CATEGORY_VALUES = [
@@ -28,372 +30,148 @@ const COST_CATEGORY_VALUES = [
   "E1_OUTDOOR",
 ] as const;
 
-const finiteNumber = z.number().finite();
-const nonNegativeNumber = finiteNumber.min(0);
-const nullableNonNegativeNumber = nonNegativeNumber.nullable().optional();
-
-/** Recompute parent cost item aggregates from its details */
-async function recomputeCostItemAggregates(
-  db: PrismaClient,
-  costItemId: string,
-) {
-  const details = await db.costItemDetail.findMany({
-    where: { costItemId },
-  });
-  const materialCostAgg = details.reduce(
-    (sum, det) => sum + resolveDetailCost(det),
-    0,
-  );
-  const laborCostAgg = details.reduce((sum, det) => sum + d(det.laborCost), 0);
-  const otherCostAgg = details.reduce((sum, det) => sum + d(det.otherCost), 0);
-  await db.costItem.update({
+async function recomputeCostItemAggregates(tx: Prisma.TransactionClient, costItemId: string) {
+  const details = await tx.costItemDetail.findMany({ where: { costItemId } });
+  const materialCostAgg = details.reduce((sum, row) => sum + resolveDetailCost(row), 0);
+  const laborCostAgg = details.reduce((sum, row) => sum + d(row.laborCost), 0);
+  const otherCostAgg = details.reduce((sum, row) => sum + d(row.otherCost), 0);
+  if (![materialCostAgg, laborCostAgg, otherCostAgg].every((v) => amount.safeParse(v).success)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Category totals exceed the storage limit." });
+  }
+  await tx.costItem.update({
     where: { id: costItemId },
     data: { materialCostAgg, laborCostAgg, otherCostAgg },
   });
 }
 
-/** Verify user has access to a variant's project. Returns project or throws NOT_FOUND. */
-async function verifyVariantAccess(
-  db: PrismaClient,
-  variantId: string,
-  _userId: string,
-  _requiredRole?: "write",
-) {
-  const variant = await db.variant.findUnique({
-    where: { id: variantId },
-    select: {
-      id: true,
-      projectId: true,
-    },
-  });
-  if (!variant) {
-    throw new TRPCError({ code: "NOT_FOUND" });
-  }
-
-  // Public preview: every authenticated/anonymous session can read and edit
-  // existing cost items. When account gating returns, restore role checks here.
-  return variant;
-}
-
-/** Verify access through costItem -> variant -> project chain */
-async function verifyCostItemAccess(
-  db: PrismaClient,
-  costItemId: string,
-  userId: string,
-  requiredRole?: "write",
-) {
-  const costItem = await db.costItem.findUnique({
-    where: { id: costItemId },
-    select: { id: true, variantId: true },
-  });
-  if (!costItem) {
-    throw new TRPCError({ code: "NOT_FOUND" });
-  }
-  await verifyVariantAccess(db, costItem.variantId, userId, requiredRole);
-  return costItem;
-}
-
-/** Convert a cost item with details to plain numbers (no Prisma Decimals) */
-function serializeCostItem(item: {
-  id: string;
-  variantId: string;
-  category: string;
-  subcategory: string | null;
-  description: string | null;
-  materialCostAgg: unknown;
-  laborCostAgg: unknown;
-  otherCostAgg: unknown;
-  details: Array<{
-    id: string;
-    costItemId: string;
-    layerOrder: number;
-    description: string | null;
-    area: unknown;
-    materialCost: unknown;
-    unitPrice: unknown;
-    laborCost: unknown;
-    otherCost: unknown;
-  }>;
-}) {
+function serializeDetail<T extends {
+  area: unknown; materialCost: unknown; unitPrice: unknown; laborCost: unknown; otherCost: unknown;
+}>(detail: T) {
   return {
-    ...item,
-    materialCostAgg: d(item.materialCostAgg),
-    laborCostAgg: d(item.laborCostAgg),
-    otherCostAgg: d(item.otherCostAgg),
-    details: item.details.map((det) => ({
-      ...det,
-      area: d(det.area),
-      materialCost: d(det.materialCost),
-      unitPrice: d(det.unitPrice),
-      laborCost: d(det.laborCost),
-      otherCost: d(det.otherCost),
-    })),
+    ...detail,
+    area: d(detail.area),
+    materialCost: d(detail.materialCost),
+    unitPrice: d(detail.unitPrice),
+    laborCost: d(detail.laborCost),
+    otherCost: d(detail.otherCost),
   };
 }
 
 export const costItemRouter = createTRPCRouter({
-  // 1. List cost items by variant
   listByVariant: protectedProcedure
-    .input(z.object({ variantId: z.string() }))
+    .input(z.object({ variantId: id }))
     .query(async ({ ctx, input }) => {
-      await verifyVariantAccess(ctx.db, input.variantId, ctx.user.id);
-
       const items = await ctx.db.costItem.findMany({
-        where: { variantId: input.variantId },
-        include: { details: { orderBy: { layerOrder: "asc" } } },
-        orderBy: { category: "asc" },
-      });
-
-      return items.map(serializeCostItem);
-    }),
-
-  // 2. Upsert cost item by variant + category (supports aggregate costs directly)
-  upsert: protectedProcedure
-    .input(
-      z.object({
-        variantId: z.string(),
-        category: z.enum(COST_CATEGORY_VALUES),
-        subcategory: z.string().optional(),
-        description: z.string().optional(),
-        materialCostAgg: nullableNonNegativeNumber,
-        laborCostAgg: nullableNonNegativeNumber,
-        otherCostAgg: nullableNonNegativeNumber,
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await verifyVariantAccess(ctx.db, input.variantId, ctx.user.id, "write");
-
-      // Find existing cost item for this variant + category
-      const existing = await ctx.db.costItem.findFirst({
-        where: { variantId: input.variantId, category: input.category },
-      });
-
-      const aggData: {
-        subcategory?: string;
-        description?: string;
-        materialCostAgg?: number;
-        laborCostAgg?: number;
-        otherCostAgg?: number;
-      } = {};
-      if (input.subcategory !== undefined) aggData.subcategory = input.subcategory;
-      if (input.description !== undefined) aggData.description = input.description;
-      if (input.materialCostAgg !== undefined) {
-        aggData.materialCostAgg = input.materialCostAgg ?? 0;
-      }
-      if (input.laborCostAgg !== undefined) {
-        aggData.laborCostAgg = input.laborCostAgg ?? 0;
-      }
-      if (input.otherCostAgg !== undefined) {
-        aggData.otherCostAgg = input.otherCostAgg ?? 0;
-      }
-
-      if (existing) {
-        return ctx.db.costItem.update({
-          where: { id: existing.id },
-          data: aggData,
-        });
-      }
-
-      return ctx.db.costItem.create({
-        data: {
+        where: {
           variantId: input.variantId,
-          category: input.category,
-          ...aggData,
+          variant: { project: projectScope(ctx.user.id, "read") },
         },
+        include: { details: { orderBy: [{ layerOrder: "asc" }, { id: "asc" }] } },
+        orderBy: [{ category: "asc" }, { id: "asc" }],
       });
+      return items.map((item) => ({
+        ...item,
+        materialCostAgg: d(item.materialCostAgg),
+        laborCostAgg: d(item.laborCostAgg),
+        otherCostAgg: d(item.otherCostAgg),
+        details: item.details.map(serializeDetail),
+      }));
     }),
 
-  /** @future -- Reserved for cost item deletion UI. Not wired to any client route in v1.0/v1.1. */
-  delete: protectedProcedure
-    .input(z.object({ costItemId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      await verifyCostItemAccess(
-        ctx.db,
-        input.costItemId,
-        ctx.user.id,
-        "write",
-      );
+  upsert: protectedProcedure
+    .input(z.object({
+      variantId: id,
+      category: z.enum(COST_CATEGORY_VALUES),
+      subcategory: z.string().max(200).optional(),
+      description: z.string().max(500).optional(),
+      materialCostAgg: optionalAmount,
+      laborCostAgg: optionalAmount,
+      otherCostAgg: optionalAmount,
+    }))
+    .mutation(async ({ ctx, input }) => ctx.db.$transaction(async (tx) => {
+      const { variantId, category, ...data } = input;
+      await requireEditableVariant(tx, variantId, ctx.user.id);
+      await lockVariant(tx, variantId);
+      const rows = await tx.costItem.findMany({
+        where: { variantId, category },
+        select: { id: true, _count: { select: { details: true } } },
+        take: 2,
+      });
+      if (rows.length > 1) {
+        throw new TRPCError({ code: "CONFLICT", message: "Resolve duplicate category rows first." });
+      }
+      const existing = rows[0];
+      if (existing?._count.details && (
+        data.materialCostAgg !== undefined || data.laborCostAgg !== undefined ||
+        data.otherCostAgg !== undefined
+      )) {
+        throw new TRPCError({ code: "CONFLICT", message: "Edit the individual detail rows instead." });
+      }
+      const item = existing
+        ? await tx.costItem.update({ where: { id: existing.id }, data })
+        : await tx.costItem.create({ data: { variantId, category, ...data } });
+      return {
+        ...item,
+        materialCostAgg: d(item.materialCostAgg),
+        laborCostAgg: d(item.laborCostAgg),
+        otherCostAgg: d(item.otherCostAgg),
+      };
+    })),
 
-      await ctx.db.costItem.delete({ where: { id: input.costItemId } });
-      return { success: true };
-    }),
-
-  // 4. Upsert cost item detail (individual CRUD)
   upsertDetail: protectedProcedure
-    .input(
-      z.object({
-        costItemId: z.string(),
-        detailId: z.string().optional(),
-        layerOrder: finiteNumber.int().default(0),
-        description: z.string().optional(),
-        area: nullableNonNegativeNumber,
-        materialCost: nullableNonNegativeNumber,
-        unitPrice: nullableNonNegativeNumber,
-        laborCost: nullableNonNegativeNumber,
-        otherCost: nullableNonNegativeNumber,
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await verifyCostItemAccess(
-        ctx.db,
-        input.costItemId,
-        ctx.user.id,
-        "write",
-      );
-
+    .input(z.object({
+      costItemId: id,
+      detailId: id.optional(),
+      layerOrder: z.int32().min(0).optional(),
+      description: z.string().max(500).optional(),
+      area: optionalAmount,
+      materialCost: optionalAmount,
+      unitPrice: amount.max(999_999.9999).nullish(),
+      laborCost: optionalAmount,
+      otherCost: optionalAmount,
+    }))
+    .mutation(async ({ ctx, input }) => ctx.db.$transaction(async (tx) => {
       const { costItemId, detailId, ...data } = input;
-
+      const item = await tx.costItem.findUnique({
+        where: { id: costItemId, variant: { project: projectScope(ctx.user.id, "write") } },
+        select: { variantId: true },
+      });
+      if (!item) notFound();
+      await lockVariant(tx, item.variantId);
       let detail;
       if (detailId) {
-        // Update existing detail
-        detail = await ctx.db.costItemDetail.update({
-          where: { id: detailId },
+        [detail] = await tx.costItemDetail.updateManyAndReturn({
+          where: { id: detailId, costItemId },
           data,
         });
+        if (!detail) notFound();
       } else {
-        // Create new detail
-        detail = await ctx.db.costItemDetail.create({
-          data: { costItemId, ...data },
-        });
-      }
-
-      await recomputeCostItemAggregates(ctx.db, costItemId);
-
-      return {
-        ...detail,
-        area: d(detail.area),
-        materialCost: d(detail.materialCost),
-        unitPrice: d(detail.unitPrice),
-        laborCost: d(detail.laborCost),
-        otherCost: d(detail.otherCost),
-      };
-    }),
-
-  // 5. Delete cost item detail
-  deleteDetail: protectedProcedure
-    .input(z.object({ detailId: z.string() }))
-    .mutation(async ({ ctx, input }) => {
-      const detail = await ctx.db.costItemDetail.findUnique({
-        where: { id: input.detailId },
-      });
-      if (!detail) {
-        throw new TRPCError({ code: "NOT_FOUND" });
-      }
-
-      await verifyCostItemAccess(
-        ctx.db,
-        detail.costItemId,
-        ctx.user.id,
-        "write",
-      );
-
-      await ctx.db.costItemDetail.delete({ where: { id: input.detailId } });
-      await recomputeCostItemAggregates(ctx.db, detail.costItemId);
-
-      return { success: true };
-    }),
-
-  /** @future -- Reserved for bulk import/paste UI. Not wired to any client route in v1.0/v1.1. */
-  batchUpsert: protectedProcedure
-    .input(
-      z.object({
-        variantId: z.string(),
-        items: z.array(
-          z.object({
-            category: z.enum(COST_CATEGORY_VALUES),
-            subcategory: z.string().optional(),
-            description: z.string().optional(),
-            details: z
-              .array(
-                z.object({
-                  layerOrder: finiteNumber.int().default(0),
-                  description: z.string().optional(),
-                  area: nullableNonNegativeNumber,
-                  materialCost: nullableNonNegativeNumber,
-                  unitPrice: nullableNonNegativeNumber,
-                  laborCost: nullableNonNegativeNumber,
-                  otherCost: nullableNonNegativeNumber,
-                }),
-              )
-              .optional(),
-          }),
-        ),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      await verifyVariantAccess(ctx.db, input.variantId, ctx.user.id, "write");
-
-      let processedCount = 0;
-
-      await ctx.db.$transaction(async (tx) => {
-        for (const item of input.items) {
-          // Upsert cost item
-          const existing = await tx.costItem.findFirst({
-            where: {
-              variantId: input.variantId,
-              category: item.category,
-            },
-          });
-
-          let costItemId: string;
-          if (existing) {
-            await tx.costItem.update({
-              where: { id: existing.id },
-              data: {
-                subcategory: item.subcategory,
-                description: item.description,
-              },
-            });
-            costItemId = existing.id;
-            // Clear old details for replacement
-            await tx.costItemDetail.deleteMany({ where: { costItemId } });
-          } else {
-            const created = await tx.costItem.create({
-              data: {
-                variantId: input.variantId,
-                category: item.category,
-                subcategory: item.subcategory,
-                description: item.description,
-              },
-            });
-            costItemId = created.id;
-          }
-
-          // Create new details if provided
-          if (item.details && item.details.length > 0) {
-            await tx.costItemDetail.createMany({
-              data: item.details.map((det) => ({
-                costItemId,
-                ...det,
-              })),
-            });
-          }
-
-          // Recompute aggregates
-          const details = await tx.costItemDetail.findMany({
-            where: { costItemId },
-          });
-          const materialCostAgg = details.reduce(
-            (sum, det) => sum + resolveDetailCost(det),
-            0,
-          );
-          const laborCostAgg = details.reduce(
-            (sum, det) => sum + d(det.laborCost),
-            0,
-          );
-          const otherCostAgg = details.reduce(
-            (sum, det) => sum + d(det.otherCost),
-            0,
-          );
-          await tx.costItem.update({
-            where: { id: costItemId },
-            data: { materialCostAgg, laborCostAgg, otherCostAgg },
-          });
-
-          processedCount++;
+        const count = await tx.costItemDetail.count({ where: { costItemId } });
+        if (count >= 250) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Too many rows in this category." });
         }
-      });
+        detail = await tx.costItemDetail.create({ data: { costItemId, ...data } });
+      }
+      await recomputeCostItemAggregates(tx, costItemId);
+      return serializeDetail(detail);
+    })),
 
-      return { processedCount };
-    }),
+  deleteDetail: protectedProcedure
+    .input(z.object({ detailId: id }))
+    .mutation(async ({ ctx, input }) => ctx.db.$transaction(async (tx) => {
+      const detail = await tx.costItemDetail.findUnique({
+        where: {
+          id: input.detailId,
+          costItem: { variant: { project: projectScope(ctx.user.id, "write") } },
+        },
+        select: { costItemId: true, costItem: { select: { variantId: true } } },
+      });
+      if (!detail) notFound();
+      await lockVariant(tx, detail.costItem.variantId);
+      await tx.costItemDetail.delete({
+        where: { id: input.detailId, costItemId: detail.costItemId },
+      });
+      await recomputeCostItemAggregates(tx, detail.costItemId);
+      return { success: true };
+    })),
 });

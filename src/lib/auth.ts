@@ -21,12 +21,19 @@ const trustedOrigins =
         "http://127.0.0.1:3002",
       ];
 
+const secret = process.env.BETTER_AUTH_SECRET;
+if (process.env.NODE_ENV === "production" && (!secret || secret.trim().length < 32 ||
+    secret.startsWith("lcczero-dev-secret") || secret.startsWith("build-time-dummy"))) {
+  throw new Error("Configure a unique BETTER_AUTH_SECRET of at least 32 characters.");
+}
+
 export const auth = betterAuth({
+  secret,
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
   emailAndPassword: {
-    enabled: true,
+    enabled: false,
   },
   trustedOrigins,
   plugins: [
