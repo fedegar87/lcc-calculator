@@ -1,4 +1,5 @@
 /* eslint-disable jsx-a11y/alt-text */
+import { LCC_SCOPE } from "@/engine/method-profiles";
 import React from "react";
 import { Document, Page, View, Text, Image } from "@react-pdf/renderer";
 import type { LCCResult } from "@/engine/types";
@@ -92,12 +93,14 @@ export function LCCReport({
           <View style={styles.tableRow}>
             <Text style={styles.tableCell}>Treated Floor Area</Text>
             <Text style={styles.tableCellRight}>
-              {result.kpiLCCPerM2 != null && result.lcc !== 0
-                ? `${Math.round(result.lcc / result.kpiLCCPerM2)} m\u00B2`
+              {result.treatedFloorArea > 0
+                ? `${result.treatedFloorArea} m\u00B2`
                 : "N/A"}
             </Text>
           </View>
         </View>
+
+        <Text style={{ fontSize: 9, marginBottom: 8 }}>{LCC_SCOPE}</Text>
 
         {/* Boundary Conditions */}
         <Text style={styles.sectionTitle}>Boundary Conditions</Text>
@@ -246,7 +249,7 @@ export function LCCReport({
           </Text>
         </View>
         <View style={styles.kpiRow}>
-          <Text style={styles.kpiLabel}>Construction / Investment Cost</Text>
+          <Text style={styles.kpiLabel}>Materials / Investment Cost</Text>
           <Text style={styles.kpiValue}>
             {pctFmt(result.kpiConstructionOverInvestmentCost)}
           </Text>
@@ -263,7 +266,7 @@ export function LCCReport({
             <Text style={styles.kpiValue}>
               {result.income.simplePaybackYears != null
                 ? `${result.income.simplePaybackYears.toFixed(1)} years`
-                : "Never"}
+                : "Not recovered within the study period"}
             </Text>
           </View>
         )}

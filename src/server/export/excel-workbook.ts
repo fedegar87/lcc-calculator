@@ -1,3 +1,4 @@
+import { LCC_SCOPE } from "@/engine/method-profiles";
 import ExcelJS from "exceljs";
 import type { LCCResult } from "@/engine/types";
 import { getAnalysisYears } from "@/lib/results/time-series";
@@ -71,6 +72,9 @@ export async function buildExcelWorkbook(
   wsSummary.addRow(["Engine Version", result.engineVersion]);
   wsSummary.addRow(["Formula Mode", result.formulaMode]);
   wsSummary.addRow(["Method Profile", result.methodProfile]);
+  const scopeRow = wsSummary.addRow(["Calculation scope", LCC_SCOPE]);
+  scopeRow.getCell(2).alignment = { wrapText: true };
+  wsSummary.getColumn(2).width = 56;
   wsSummary.addRow([]);
   addHeaderRow(wsSummary, ["KPI", "Value"]);
 
@@ -125,12 +129,12 @@ export async function buildExcelWorkbook(
   ];
   addHeaderRow(wsEnergy, [
     "Year",
-    "Heating",
-    "Cooling",
-    "DHW",
-    "Household",
-    "PV Production",
-    "Net Energy",
+    "Heating (cum. PV, EUR)",
+    "Cooling (cum. PV, EUR)",
+    "DHW (cum. PV, EUR)",
+    "Household (cum. PV, EUR)",
+    "PV Production (cum. PV, EUR)",
+    "Net Energy (cum. PV, EUR)",
   ]);
 
   const years = getAnalysisYears(result);
@@ -225,7 +229,7 @@ export async function buildExcelWorkbook(
       ["Net Annual Income", result.income.netAnnualIncome],
       [
         "Simple Payback (years)",
-        result.income.simplePaybackYears ?? "Never",
+        result.income.simplePaybackYears ?? "Not recovered within the study period",
       ],
       ["NPV Income Stream", result.income.npvIncomeStream],
       ["Net Present Value", result.income.netPresentValue],

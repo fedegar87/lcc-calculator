@@ -19,6 +19,14 @@ describe("Excel workbook export", () => {
     const energy = workbook.getWorksheet("Energy");
     const maintenance = workbook.getWorksheet("Maintenance");
 
+    const summary = workbook.getWorksheet("Summary")!;
+    const metrics = new Map<string, ExcelJS.CellValue>();
+    summary.eachRow(row => metrics.set(String(row.getCell(1).value), row.getCell(2).value));
+    expect(metrics.get("LCC")).toBe(result.lcc);
+    expect(metrics.get("Engine Version")).toBe(result.engineVersion);
+    expect(metrics.get("Calculation scope")).toContain("disposal");
+    expect(energy!.getCell("G41").value as number).toBeCloseTo(result.energyConsumed - result.energyProduced, 1);
+    expect(maintenance!.getCell("E41").value).toBe(result.maintenanceAtRefPeriod);
     expect(energy).toBeDefined();
     expect(maintenance).toBeDefined();
     expect(energy!.rowCount).toBe(41);

@@ -59,7 +59,8 @@ export async function getOrCreateSnapshot(
 
   // Check for existing snapshot with identical inputs
   const existing = await db.resultSnapshot.findFirst({
-    where: { projectId: params.projectId, inputsHash },
+    where: { projectId: params.projectId, variantLabel: params.variantLabel,
+      engineVersion: params.engineVersion, inputsHash },
   });
 
   if (existing) {
