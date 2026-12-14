@@ -4,7 +4,7 @@ import { ExternalLink, Users, Calendar, Award } from "lucide-react";
 import { PartnerMarquee } from "./partner-marquee";
 
 const FACTS = [
-  { icon: Calendar, label: "Sept 2017 – Aug 2020", sub: "36 months · H2020 RIA" },
+  { icon: Calendar, label: "Sept 2017 – Aug 2020", sub: "36 months · H2020 CSA" },
   { icon: Award, label: "Grant Agreement 741223", sub: "European Commission" },
   { icon: Users, label: "9 partners · 5 countries", sub: "Coordinator: AEE INTEC" },
 ];
@@ -36,10 +36,7 @@ export function CRAVEzeroBlock() {
         — <em>Cost Reduction and market Acceleration for Viable nearly
         zero-Energy buildings</em> — ran from 2017 to 2020 as Horizon 2020
         Grant Agreement 741223, led by AEE INTEC with nine partners across five
-        countries. The project documented 13 frontrunner buildings (D2.2) and
-        turned that work into open deliverables: the Pinboard, the full Excel
-        LCC tool, the case-study dashboard, the business-model canvas, and the
-        process map.
+        countries. The D2.2 report compared 12 case studies over 40 years. The project also developed the spreadsheet used as the basis for this calculator.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -70,12 +67,12 @@ export function CRAVEzeroBlock() {
       </div>
 
       <a
-        href="https://www.cravezero.eu"
+        href="https://cordis.europa.eu/project/id/741223"
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-eurac-red hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eurac-red/40 focus-visible:ring-offset-2"
       >
-        Visit cravezero.eu
+        View the project on CORDIS
         <ExternalLink className="h-3 w-3" />
       </a>
     </GlassCard>

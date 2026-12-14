@@ -1,12 +1,7 @@
 /**
  * Citation data for LCCzero.
  *
- * Two-layer model (matching the sibling academic-tool pattern):
- *   - description = plain-English explanation of HOW the work feeds the tool
- *   - fullCitation = formal bibliographic record (APA-ish)
- *
- * Citations are grouped by topic cluster; each cluster is rendered by a
- * domain-tinted ReferenceModal next to the panel that uses those models.
+ * References for calculation assumptions and historical background.
  */
 
 export interface Citation {
@@ -41,9 +36,10 @@ export const FOUNDATIONAL_CITATIONS: Citation[] = [
       "Towards the definition of a nZEB cost spreadsheet as a support tool for the design",
     authors: "Pernetti R., Garzia F., Paoletti G., Weiss T.",
     year: "2019",
-    publication: "IOP Conference Series, CRAVEzero output",
+    publication: "IOP Conference Series: Earth and Environmental Science 323, 012004",
+    link: "https://doi.org/10.1088/1755-1315/323/1/012004",
     description:
-      "Direct precursor of LCCzero. Defines the Excel-based LCC spreadsheet (`200512_LCC_tool_beta_v2.xlsm`) that this web app productises.",
+      "Describes the development of the CRAVEzero cost spreadsheet.",
   },
   {
     id: "weiss-2019-cravezero",
@@ -52,7 +48,8 @@ export const FOUNDATIONAL_CITATIONS: Citation[] = [
     authors:
       "Weiß T., Pernetti R., Garzia F., Köhler B., Stobbe M., Meier K., Berggren B.",
     year: "2019",
-    publication: "IOP Conference Series, CRAVEzero output",
+    publication: "IOP Conference Series: Earth and Environmental Science 323, 012002",
+    link: "https://doi.org/10.1088/1755-1315/323/1/012002",
     description:
       "Frames the CRAVEzero programme: extra costs of nZEBs, processes, technologies and business models that informed the data collection behind the tool.",
   },
@@ -64,18 +61,8 @@ export const FOUNDATIONAL_CITATIONS: Citation[] = [
     year: "2018",
     publication: "H2020 deliverable, GA 741223",
     description:
-      "Case-study LCC benchmarks for the 13 frontrunner nZEBs. Source of the 60% investment / 40% operation / ~15% energy split surfaced on the landing page.",
+      "Table 14 lists 12 buildings. The 40-year results are historical benchmarks.",
     link: "https://www.cravezero.eu/wp-content/uploads/2018/09/CRAVEzero_D22_Spreadsheet-with-LCCs.pdf",
-  },
-  {
-    id: "cravezero-d72",
-    title: "D7.2 — Prototypical Implementation (CRAVEzero Pinboard)",
-    authors: "CRAVEzero consortium",
-    year: "2020",
-    publication: "H2020 deliverable, GA 741223",
-    description:
-      "Reference implementation of the Pinboard tools that LCCzero builds upon — including the LCC tool layout and the 8-step methodology UX.",
-    link: "https://www.cravezero.eu/wp-content/uploads/2020/05/CRAVEzero_D72_Prototypical%20Implementation.pdf",
   },
 ];
 
@@ -95,16 +82,16 @@ export const METHODOLOGY_CITATIONS: Citation[] = [
     id: "en-15459-1",
     title:
       "Energy performance of buildings — Economic evaluation procedure for energy systems in buildings — Part 1",
-    authors: "CEN/TC 89",
+    authors: "CEN/TC 228",
     year: "2017",
-    publication: "EN 15459-1:2017",
+    publication: "EN 15459-1:2017 (UNI EN 15459-1:2018)",
     description:
       "Economic evaluation of energy systems. Service factors and lives come from the CRAVEzero workbook catalogue (Calc!B405:H483); the annual Group A maintenance rate is entered by the user.",
     link: "https://store.uni.com/uni-en-15459-1-2018",
   },
   {
     id: "nist-hb135", title: "Life Cycle Costing Manual for the Federal Energy Management Program",
-    authors: "National Institute of Standards and Technology", year: "2025",
+    authors: "Kneifel J., Webb D.", year: "2025",
     publication: "NIST Handbook 135",
     description: "Basis for consistent real discounting, time of payment, and comparison of investment and operating cash flows.",
     link: "https://doi.org/10.6028/NIST.HB.135e2025",
@@ -116,16 +103,17 @@ export const METHODOLOGY_CITATIONS: Citation[] = [
     link: "https://eur-lex.europa.eu/eli/reg_del/2025/2273/oj/eng",
   },
   {
-    id: "ceec-2004",
+    id: "ceec-code",
     title: "Code of Measurement for Cost Planning",
-    authors: "European Committee of Construction Economists (CEEC)",
-    year: "2004",
-    publication: "CEEC publication",
-    description:
-      "EU-harmonised cost-element breakdown adopted by the tool to structure construction costs (envelope, services, site works).",
+    authors: "European Council of Construction Economists (CEEC)",
+    year: "2014",
+    publication: "CEEC Code, version 1.2",
+    link: "https://www.ceecorg.eu/wp-content/uploads/2024/03/CEEC-Code-of-Measurement-for-Cost-Planning-2014-v1.2-04-01-16.pdf",
+    description: "Background to the organisation of construction cost groups in the CRAVEzero spreadsheet.",
   },
   {
     id: "morris-1991",
+    link: "https://doi.org/10.1080/00401706.1991.10484804",
     title: "Factorial sampling plans for preliminary computational experiments",
     authors: "Morris M. D.",
     year: "1991",
@@ -135,6 +123,7 @@ export const METHODOLOGY_CITATIONS: Citation[] = [
   },
   {
     id: "campolongo-2007",
+    link: "https://doi.org/10.1016/j.envsoft.2006.10.004",
     title: "An effective screening design for sensitivity analysis of large models",
     authors: "Campolongo F., Cariboni J., Saltelli A.",
     year: "2007",
@@ -149,42 +138,34 @@ export const BOUNDARY_CITATIONS: Citation[] = [
   {
     id: "fred-eurodiscount",
     title: "Interest Rates, Discount Rate for Euro Area",
-    authors: "Federal Reserve Bank of St. Louis (FRED)",
-    year: "2018",
+    authors: "International Monetary Fund via FRED",
+    year: "2009–2016",
     publication: "FRED Economic Data",
     description:
       "Historical rate series used in CRAVEzero research. The application accepts a nominal interest rate and derives the real rate using the entered inflation.",
     link: "https://fred.stlouisfed.org/series/INTDSREZQ193N",
   },
   {
-    id: "eurostat-electricity",
-    title: "Electricity prices for households in the European Union",
-    authors: "Eurostat",
-    year: "2018",
-    publication: "Eurostat statistics",
-    description:
-      "Reference electricity prices and inflation ranges for the case-study countries; bounds the variation ranges used in EE sensitivity.",
-    link: "https://ec.europa.eu/eurostat/web/energy/data/database",
-  },
-  {
     id: "copiello-2017",
+    link: "https://doi.org/10.1016/j.energy.2017.06.159",
     title:
       "Evaluation of energy retrofit in buildings under conditions of uncertainty: The prominence of the discount rate",
     authors: "Copiello S., Gabrielli L., Bonifaci P.",
     year: "2017",
     publication: "Energy 137, 104–117",
     description:
-      "Shows that the discount/interest rate explains 60–68% of LCC variance in retrofit decisions — corroborates LCCzero's prominence of `fin` parameters.",
+      "Examines the role of discount-rate uncertainty in retrofit decisions.",
   },
   {
     id: "di-giuseppe-2017",
+    link: "https://doi.org/10.1016/j.enbuild.2017.03.055",
     title:
       "Probabilistic life cycle costing of existing buildings retrofit interventions towards nZE target",
     authors: "Di Giuseppe E., Iannaccone M., Telloni M., D'Orazio M., Di Perna C.",
     year: "2017",
     publication: "Energy and Buildings 144, 416–432",
     description:
-      "Closest methodological precedent — also couples LCC with Monte Carlo sensitivity analysis on a single building.",
+      "Background on probabilistic cost evaluation of retrofit alternatives.",
   },
 ];
 
@@ -197,44 +178,17 @@ export const ENERGY_CITATIONS: Citation[] = [
     year: "2012",
     publication: "Passive House Institute, Darmstadt",
     description:
-      "Software used to compute final energy demand (heating, cooling, DHW, auxiliaries, household) for the 11 case studies; default consumption profiles in LCCzero follow PHPP outputs.",
+      "PHPP can provide annual energy data. Enter the final energy figures from your own study.",
     link: "https://passivehouse.com/04_phpp/04_phpp.htm",
   },
   {
-    id: "epbd-2010",
-    title: "Energy Performance of Buildings Directive (recast)",
+    id: "epbd-2024",
+    title: "Directive on the energy performance of buildings (recast)",
     authors: "European Parliament and Council",
-    year: "2010",
-    publication: "Directive 2010/31/EU",
-    description:
-      "Regulatory driver for the nZEB target: from 2021 all new EU buildings must be nearly zero-energy. Anchors the LCCzero use case.",
-    link: "https://eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX%3A32010L0031",
-  },
-];
-
-/** Residual value and end-of-life. */
-export const RESIDUAL_CITATIONS: Citation[] = [
-  {
-    id: "vazquez-lopez-2020",
-    title:
-      "Assessment model of end-of-life costs and waste quantification in selective demolitions: Case studies of nearly zero-energy buildings",
-    authors:
-      "Vázquez-López E., Garzia F., Pernetti R., Solís-Guzmán J., Marrero M.",
-    year: "2020",
-    publication: "Sustainability 12, 6255",
-    description:
-      "Method for estimating end-of-life costs and waste in nZEB demolitions. LCCzero currently reports service-component residual value separately; full demolition/EoL costs remain outside the deterministic core.",
-    link: "https://doi.org/10.3390/su12156255",
-  },
-  {
-    id: "berggren-2018",
-    title:
-      "LCC analysis of a Swedish Net Zero Energy Building – including co-benefits",
-    authors: "Berggren B., Wall M., Weiss T., Garzia F., Pernetti R.",
-    year: "2018",
-    publication: "Conference proceedings",
-    description:
-      "LCC framing for a net-zero building case, including co-benefits; useful background for income/NPV extensions without making co-benefits part of the deterministic core.",
+    year: "2024",
+    publication: "Directive (EU) 2024/1275",
+    description: "Regulatory background. This demonstration evaluates project costs only.",
+    link: "https://eur-lex.europa.eu/eli/dir/2024/1275/oj/eng",
   },
 ];
 
@@ -245,6 +199,5 @@ export const ALL_CITATIONS: Record<string, Citation> = Object.fromEntries(
     ...METHODOLOGY_CITATIONS,
     ...BOUNDARY_CITATIONS,
     ...ENERGY_CITATIONS,
-    ...RESIDUAL_CITATIONS,
   ].map((c) => [c.id, c]),
 );

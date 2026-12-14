@@ -22,18 +22,14 @@ export function Hero() {
             to <span className="text-eurac-red">life-cycle cost</span>
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
-            LCCzero is the modern web successor of the CRAVEzero{" "}
-            <strong className="text-slate-900 dark:text-slate-50">
-              full Excel LCC workbook
-            </strong>{" "}
-            used to estimate design, construction, energy and maintenance costs for nearly zero-energy buildings across Europe.
+            Estimate design, construction, energy and maintenance costs over the life of a building. LCCzero adapts the CRAVEzero spreadsheet for the web.
           </p>
         </div>
 
         <div className="flex flex-col items-center justify-center">
           <LandingCTA />
           <p className="mt-3 text-xs text-muted-foreground">
-            No signup required · your preview data stays in this browser
+            No signup required. Projects are stored on the server and linked to your guest session.
           </p>
         </div>
       </div>

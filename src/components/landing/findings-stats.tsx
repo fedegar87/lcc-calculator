@@ -35,15 +35,13 @@ export function FindingsStats() {
     <section id="findings" className="space-y-4">
       <header className="text-center">
         <p className="text-[10px] font-bold uppercase tracking-widest text-eurac-red">
-          Findings · 13 frontrunner buildings, CRAVEzero D2.2
+          Findings · 12 case studies, CRAVEzero D2.2
         </p>
         <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
-          Where the money actually goes in nZEBs
+          Cost shares in the original 40-year study
         </h2>
         <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">
-          Across the 13-building CRAVEzero D2.2 sample, the LCC structure is
-          consistent enough to plan against — and surprising enough to disprove
-          the &ldquo;nZEBs are just expensive&rdquo; objection.
+          These approximate shares describe the historical sample. Energy is part of operating costs. Actual shares depend on the building, prices and study period.
         </p>
       </header>
 
@@ -70,10 +68,7 @@ export function FindingsStats() {
       </div>
 
       <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-        Plus-energy buildings (e.g.{" "}
-        <span className="font-semibold">Green Home Nanterre</span>) flip the
-        sign: exported energy &gt; consumed, so the energy line becomes a net
-        credit over the life cycle.
+        A net energy credit depends on the value of generated electricity and the cost of purchases. A surplus in kWh alone does not guarantee savings in euros.
       </p>
     </section>
   );

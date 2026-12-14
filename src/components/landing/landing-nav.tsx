@@ -7,7 +7,6 @@ import {
   FileText,
   LayoutDashboard,
   Menu,
-  Pin,
   UserRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,7 +31,6 @@ type NavItem = {
 const DESKTOP_ITEMS: NavItem[] = [
   { href: "#overview", label: "Overview", icon: LayoutDashboard },
   { href: "#about-cravezero", label: "CRAVEzero", icon: BookOpenText },
-  { href: "#pinboard", label: "Pinboard", icon: Pin },
   { href: "#methodology", label: "Methodology", icon: FileText },
   { href: "#findings", label: "Findings", icon: BarChart3 },
   { href: "#author", label: "Author", icon: UserRound },

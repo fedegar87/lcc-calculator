@@ -4,7 +4,7 @@ import { PublicationCard } from "./publication-card";
 const SOCIALS = [
   {
     label: "ORCID",
-    href: "https://orcid.org/0000-0001-7989-1948",
+    href: "https://orcid.org/0000-0002-8583-5212",
     pill: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
   },
   {
@@ -16,11 +16,6 @@ const SOCIALS = [
     label: "ResearchGate",
     href: "https://www.researchgate.net/profile/Federico-Garzia",
     pill: "bg-cyan-50 text-cyan-700 hover:bg-cyan-100",
-  },
-  {
-    label: "GitLab",
-    href: "https://gitlab.inf.unibz.it/Federico.Garzia/lcc-calculator",
-    pill: "bg-orange-50 text-orange-700 hover:bg-orange-100",
   },
 ];
 
@@ -40,16 +35,8 @@ const PUBLICATIONS = [
     journal: "IOP Conference Series (2019)",
     description:
       "Direct precursor of LCCzero; defines the CRAVEzero Excel LCC spreadsheet that this web app productises.",
+    link: "https://doi.org/10.1088/1755-1315/323/1/012004",
     type: "conference" as const,
-  },
-  {
-    title:
-      "Assessment model of end-of-life costs and waste quantification in selective demolitions: Case studies of nearly zero-energy buildings",
-    journal: "Sustainability (2020)",
-    description:
-      "End-of-life cost methodology for nZEB demolitions; background on costs outside the calculation scope.",
-    link: "https://doi.org/10.3390/su12156255",
-    type: "journal" as const,
   },
   {
     title:
@@ -57,6 +44,7 @@ const PUBLICATIONS = [
     journal: "IOP Conference Series (2019)",
     description:
       "CRAVEzero programme overview; extra costs, processes, technologies and business models for nZEBs.",
+    link: "https://doi.org/10.1088/1755-1315/323/1/012002",
     type: "conference" as const,
   },
 ];
@@ -107,10 +95,7 @@ export function AuthorCard() {
           </div>
 
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            At Eurac Research, I focus on life-cycle cost and life-cycle
-            assessment for nearly zero-energy buildings. LCCzero turns that
-            research into a collaborative web workflow for repeatable cost
-            analysis, shared assumptions, and reusable case knowledge.
+            Federico Garzia researches the life-cycle costs of nearly zero-energy buildings at Eurac Research. This demonstration uses a synthetic building to illustrate the calculation.
           </p>
 
           <div>

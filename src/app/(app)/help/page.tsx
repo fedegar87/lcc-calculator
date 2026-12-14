@@ -35,7 +35,7 @@ const HELP_SECTIONS = [
       },
       {
         label: "Energy Consumption & PV",
-        copy: `Enter annual demand (${UNITS.kWh_m2_y}) for heating, cooling, domestic hot water and household electricity, plus on-site PV production (${UNITS.kWh_y} or ${UNITS.kWh_m2_y}). Total kWh/y and Year 1 EUR/y are calculated live.`,
+        copy: `Enter annual demand (${UNITS.kWh_m2_y}) for heating, cooling, domestic hot water and household electricity, plus on-site PV production (${UNITS.kWh_y} or ${UNITS.kWh_m2_y}). Total kWh/y and Year 1 EUR/y are calculated live. With gross consumption, use total PV at a blended value for on-site use and sales. With net purchases, enter exports only at the sale price.`,
       },
       {
         label: "Energy Vector Prices",
@@ -59,7 +59,7 @@ const HELP_SECTIONS = [
       {
         label: "Maintenance (Group A + EN 15459) & WLC",
         copy:
-          "Set the annual maintenance % for Group A building elements, select service components from the CRAVEzero reference catalogue, and optionally include Land & Non-Construction costs (WLC).",
+          "Include initial equipment costs in the construction budget. The register covers annual upkeep and replacements. Set the annual maintenance % for Group A building elements, select service components from the CRAVEzero reference catalogue, and optionally include Land & Non-Construction costs (WLC).",
       },
     ],
   },
@@ -81,7 +81,7 @@ const HELP_SECTIONS = [
       {
         label: "Excel / PDF Export & Advanced Tools",
         copy:
-          "Export a CRAVEzero-structured Excel workbook (.xlsx) or print a PDF report directly. Academic tools (Formula Audit, Sensitivity Analysis, Engine mode) are tucked inside the Advanced menu.",
+          "Export a CRAVEzero-structured Excel workbook (.xlsx) or print a PDF report directly. Advanced includes formula checks, sensitivity screening and CSV and JSON exports.",
       },
     ],
   },

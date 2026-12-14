@@ -9,7 +9,6 @@ import { LandingCTA } from "@/components/landing/landing-cta";
 import { LandingNav } from "@/components/landing/landing-nav";
 import { MethodologyCard } from "@/components/landing/methodology-card";
 import { MethodologySteps } from "@/components/landing/methodology-steps";
-import { PinboardBlock } from "@/components/landing/pinboard-block";
 import { WhatItDoes } from "@/components/landing/what-it-does";
 
 export default function Home() {
@@ -27,7 +26,7 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <LandingNav mode="mobile" />
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-              v1.1
+              v1.1.1
             </span>
           </div>
         </header>
@@ -43,7 +42,6 @@ export default function Home() {
             <Hero />
             <WhatItDoes />
             <CRAVEzeroBlock />
-            <PinboardBlock />
             <MethodologySteps />
             <MethodologyCard />
             <FindingsStats />
@@ -59,27 +57,27 @@ export default function Home() {
               </p>
               <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
                 <a
-                  href="http://www.cravezero.eu/pinboard/Downloads/LCCTool.html"
+                  href="https://www.eurac.edu/en/projects/institute-for-renewable-energy/cravezero"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition hover:text-eurac-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eurac-red/40 focus-visible:ring-offset-2 dark:hover:text-eurac-red"
                 >
-                  Original CRAVEzero LCC tool
+                  CRAVEzero at Eurac Research
                   <ExternalLink className="h-3 w-3" />
                 </a>
                 <span className="text-slate-300 dark:text-slate-600">·</span>
                 <a
-                  href="https://www.cravezero.eu/pboard/PinboardMain/PinboardMain/"
+                  href="https://cordis.europa.eu/project/id/741223"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition hover:text-eurac-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eurac-red/40 focus-visible:ring-offset-2 dark:hover:text-eurac-red"
                 >
-                  CRAVEzero Pinboard
+                  Project record
                   <ExternalLink className="h-3 w-3" />
                 </a>
                 <span className="text-slate-300 dark:text-slate-600">·</span>
                 <a
-                  href="https://www.cravezero.eu/reports/"
+                  href="https://cordis.europa.eu/project/id/741223/results"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 transition hover:text-eurac-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eurac-red/40 focus-visible:ring-offset-2 dark:hover:text-eurac-red"

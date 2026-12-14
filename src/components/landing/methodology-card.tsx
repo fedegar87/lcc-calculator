@@ -9,26 +9,26 @@ import {
 const ROWS = [
   {
     label: "LCC framework",
-    value: "ISO 15686-5; selected reference period",
+    value: "ISO 15686-5:2017 as a scope reference",
   },
   {
     label: "Cost breakdown",
-    value: "European Code of Measurement (CEEC, 2004)",
+    value: "CRAVEzero cost groups derived from CEEC",
   },
   {
     label: "Maintenance",
-    value: "EN 15459-1:2017 yearly factors per component",
+    value: "Service lives and rates from the CRAVEzero catalogue",
   },
   {
     label: "Energy demand",
-    value: "PHPP; Passive House Planning Package",
+    value: "Annual final energy entered by the user",
   },
   {
     label: "Sensitivity",
-    value: "DSA + Elementary Effects (Morris/Campolongo) per Pernetti 2021",
+    value: "DSA + Elementary Effects (Morris/Campolongo) adapted from Pernetti et al. (2021)",
   },
   {
-    label: "Empirical baseline",
+    label: "Research background",
     value: "11 nZEB case studies, H2020 CRAVEzero (GA 741223)",
   },
 ];

@@ -4,12 +4,6 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/**
- * Landing hero CTA.
- * Auth-aware variant (login/register) temporarily disabled — will return once
- * accounts are re-enabled. Primary CTA enters the tool; secondary scrolls to
- * the methodology section.
- */
 export function LandingCTA() {
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">

@@ -18,8 +18,6 @@ type Tile = {
   metric: string;
   detail: string;
   icon: LucideIcon;
-  /** Tailwind w-* utility used as a fake "coverage" bar fill. */
-  barWidth: string;
 };
 
 const TILES: Tile[] = [
@@ -27,25 +25,22 @@ const TILES: Tile[] = [
     domain: "construction",
     label: "Investment",
     metric: "Construction & structural",
-    detail: "CEEC element breakdown; structural elements are tracked separately",
+    detail: "Materials, labour and other costs by building element",
     icon: Building2,
-    barWidth: "w-[78%]",
   },
   {
     domain: "nrg",
     label: "Operation",
     metric: "Energy & maintenance",
-    detail: "PHPP final energy; EN 15459 maintenance factors",
+    detail: "User-entered energy demand and component maintenance",
     icon: Zap,
-    barWidth: "w-[88%]",
   },
   {
     domain: "fin",
     label: "Method",
     metric: "Sensitivity analysis",
-    detail: "DSA shipped (±10%, Pernetti 2021); Morris/Campolongo next",
+    detail: "Local sensitivity (±10%) and Morris elementary effects",
     icon: TrendingUp,
-    barWidth: "w-[92%]",
   },
 ];
 
@@ -70,15 +65,6 @@ const TILE_ICON_TILE: Record<LCCDomain, string> = {
   inc: "bg-inc-100 text-inc-600",
 };
 
-const TILE_BAR: Record<LCCDomain, string> = {
-  fin: "bg-fin-500",
-  construction: "bg-construction-500",
-  nrg: "bg-nrg-500",
-  pv: "bg-pv-500",
-  mnt: "bg-mnt-500",
-  res: "bg-res-500",
-  inc: "bg-inc-500",
-};
 
 export function DomainTiles() {
   return (
@@ -110,11 +96,6 @@ export function DomainTiles() {
                   {t.metric}
                 </p>
               </div>
-            </div>
-            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/70">
-              <div
-                className={cn("h-full rounded-full", TILE_BAR[t.domain], t.barWidth)}
-              />
             </div>
             <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
               {t.detail}

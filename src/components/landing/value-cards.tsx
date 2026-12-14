@@ -14,19 +14,19 @@ const VALUES: ValueCard[] = [
     icon: Calculator,
     iconTile: "bg-eurac-red/10 text-eurac-red",
     title: "Building life-cycle costs",
-    body: "Deterministic life-cycle cost over the selected reference period, with construction, energy, maintenance and residual value layered on a CEEC element breakdown.",
+    body: "Compare initial investment and discounted operating costs. The remaining value of service components is shown separately.",
   },
   {
     icon: ScanSearch,
     iconTile: "bg-fin-100 text-fin-600",
     title: "Sensitivity built in",
-    body: "Differential sensitivity at ±10% and Morris/Campolongo Elementary Effects per Pernetti et al. (2021) — one click on any variant ranks which inputs drive your LCC and quantifies the full LCC distribution.",
+    body: "Rank the effects of cost and financial assumptions on the result using two sensitivity methods.",
   },
   {
     icon: FileSpreadsheet,
     iconTile: "bg-construction-100 text-construction-600",
-    title: "Built on real cases",
-    body: "Grounded in CRAVEzero and the 11 nZEB case-study evidence discussed by Pernetti et al. (2021).",
+    title: "Read-only example",
+    body: "Explore three alternatives for a synthetic building. Create a project to enter your own figures.",
   },
 ];
 
