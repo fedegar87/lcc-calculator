@@ -153,10 +153,6 @@ export function ResultsDashboard({
     ...trpc.project.getById.queryOptions({ projectId }),
     enabled: Boolean(projectId),
   });
-  const { data: variant } = useQuery({
-    ...trpc.variant.getById.queryOptions({ variantId }),
-    enabled: Boolean(variantId),
-  });
 
   const baseVariantId = project?.variants.find(
     (v) => v.label === "BASE"
@@ -187,7 +183,7 @@ export function ResultsDashboard({
         <EmptyState
           icon={<BarChart3 className="size-5" />}
           title="Missing basic inputs for calculation"
-          description="Please check that Treated Floor Area (Tab 1) and Economic Boundary Conditions (Tab 2) are filled in."
+          description={errorMessage}
           action={
             <Button
               render={
@@ -246,7 +242,7 @@ export function ResultsDashboard({
     );
   }
 
-  const treatedFloorArea = variant?.geometry?.treatedFloorArea ?? 0;
+  const treatedFloorArea = result.treatedFloorArea;
   const investmentCost =
     result.totalConstruction +
     result.designCosts +
@@ -452,7 +448,7 @@ export function ResultsDashboard({
                 Investment & Life-Cycle Cost Ratios
               </h3>
               <p className="text-xs text-muted-foreground">
-                Relative weight of design, construction, labor, and O&M relative
+                Design, materials, labor and O&M relative
                 to total investment cost.
               </p>
             </div>
@@ -464,7 +460,7 @@ export function ResultsDashboard({
                   domain: "fin" as const,
                 },
                 {
-                  label: "Construction / Investment Cost",
+                  label: "Materials / Investment Cost",
                   value: result.kpiConstructionOverInvestmentCost,
                   domain: "construction" as const,
                 },

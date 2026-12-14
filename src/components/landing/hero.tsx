@@ -26,8 +26,7 @@ export function Hero() {
             <strong className="text-slate-900 dark:text-slate-50">
               full Excel LCC workbook
             </strong>{" "}
-            and rebuilds the ISO 15686-5 methodology that benchmarked nearly
-            zero-energy buildings across Europe.
+            used to estimate design, construction, energy and maintenance costs for nearly zero-energy buildings across Europe.
           </p>
         </div>
 

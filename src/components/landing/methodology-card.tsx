@@ -45,9 +45,7 @@ export function MethodologyCard() {
             Standards, models and provenance
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Every number in LCCzero traces back to a public standard or a
-            peer-reviewed paper. Open the references to see where each
-            assumption comes from.
+            The references describe the calculation framework. Users supply project costs, energy demand and price assumptions.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-1.5">

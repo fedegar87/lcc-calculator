@@ -47,7 +47,7 @@ const PUBLICATIONS = [
       "Assessment model of end-of-life costs and waste quantification in selective demolitions: Case studies of nearly zero-energy buildings",
     journal: "Sustainability (2020)",
     description:
-      "End-of-life cost methodology for nZEB demolitions; referenced for the residual-value layer.",
+      "End-of-life cost methodology for nZEB demolitions; background on costs outside the calculation scope.",
     link: "https://doi.org/10.3390/su12156255",
     type: "journal" as const,
   },

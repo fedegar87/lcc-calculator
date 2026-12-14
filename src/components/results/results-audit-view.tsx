@@ -55,7 +55,7 @@ export function ResultsAuditView({ result }: ResultsAuditViewProps) {
       note: "Building elements plus EN 15459 service components.",
     },
     {
-      stage: "Operation",
+      stage: "Investment",
       component: "Site management",
       amount: result.buildingSiteManagement,
       note: "Site management line items from the WLC input.",
@@ -93,7 +93,7 @@ export function ResultsAuditView({ result }: ResultsAuditViewProps) {
   ];
 
   const referenceYears = [1, 5, 10, 20, result.heatingCosts.cumulated.length - 1]
-    .filter((year, index, array) => year > 0 && array.indexOf(year) === index)
+    .filter((year, index, array) => year > 0 && year < result.maintenanceCumulated.length && array.indexOf(year) === index)
     .sort((a, b) => a - b);
 
   return (

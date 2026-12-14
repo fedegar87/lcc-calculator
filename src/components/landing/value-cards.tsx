@@ -13,7 +13,7 @@ const VALUES: ValueCard[] = [
   {
     icon: Calculator,
     iconTile: "bg-eurac-red/10 text-eurac-red",
-    title: "Standard-compliant LCC",
+    title: "Building life-cycle costs",
     body: "Deterministic life-cycle cost over the selected reference period, with construction, energy, maintenance and residual value layered on a CEEC element breakdown.",
   },
   {

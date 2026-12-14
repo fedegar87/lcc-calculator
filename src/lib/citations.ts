@@ -88,7 +88,7 @@ export const METHODOLOGY_CITATIONS: Citation[] = [
     year: "2017",
     publication: "ISO 15686-5:2017",
     description:
-      "International standard implemented by the LCCzero engine: Net Present Value over the analysis period as the discounted sum of cost streams.",
+      "Scope reference for building and component LCC over a declared study period. The project calculation excludes demolition and disposal.",
     link: "https://www.iso.org/standard/61148.html",
   },
   {
@@ -99,8 +99,21 @@ export const METHODOLOGY_CITATIONS: Citation[] = [
     year: "2017",
     publication: "EN 15459-1:2017",
     description:
-      "Source of the maintenance-cost factors (yearly % of investment) and component lifespans used by LCCzero for envelope and HVAC components.",
-    link: "https://www.en-standard.eu/csn-en-15459-1-energy-performance-of-buildings-economic-evaluation-procedure-for-energy-systems-in-buildings-part-1-calculation-procedure-module-m1-14/",
+      "Economic evaluation of energy systems. Service factors and lives come from the CRAVEzero workbook catalogue (Calc!B405:H483); the annual Group A maintenance rate is entered by the user.",
+    link: "https://store.uni.com/uni-en-15459-1-2018",
+  },
+  {
+    id: "nist-hb135", title: "Life Cycle Costing Manual for the Federal Energy Management Program",
+    authors: "National Institute of Standards and Technology", year: "2025",
+    publication: "NIST Handbook 135",
+    description: "Basis for consistent real discounting, time of payment, and comparison of investment and operating cash flows.",
+    link: "https://doi.org/10.6028/NIST.HB.135e2025",
+  },
+  {
+    id: "eu-2025-2273", title: "Comparative methodology for cost-optimal energy performance levels",
+    authors: "European Commission", year: "2025", publication: "Delegated Regulation (EU) 2025/2273, Annex I",
+    description: "Methodological reference for straight-line remaining service value. This application calculates a project financial LCC.",
+    link: "https://eur-lex.europa.eu/eli/reg_del/2025/2273/oj/eng",
   },
   {
     id: "ceec-2004",
@@ -140,7 +153,7 @@ export const BOUNDARY_CITATIONS: Citation[] = [
     year: "2018",
     publication: "FRED Economic Data",
     description:
-      "Source of the 1.51% baseline real interest rate (Euro-area average 2009–2016) used in the foundational paper and as default in LCCzero.",
+      "Historical rate series used in CRAVEzero research. The application accepts a nominal interest rate and derives the real rate using the entered inflation.",
     link: "https://fred.stlouisfed.org/series/INTDSREZQ193N",
   },
   {

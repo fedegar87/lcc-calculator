@@ -177,7 +177,7 @@ export function WLCBreakdownTable(props: WLCBreakdownProps) {
       indent: true,
     },
     { label: "↳ Maintenance & Replacements", value: props.maintenanceAtRefPeriod, indent: true },
-    { label: "Residual Value (ISO 15686-5)", value: props.residualValue, negate: true },
+    { label: "Service-component residual credit", value: props.residualValue, negate: true },
     { label: "LCC Net of Residual", value: props.lccNetResidual },
   ];
 

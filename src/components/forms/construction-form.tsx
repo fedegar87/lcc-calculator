@@ -1289,7 +1289,7 @@ function ServiceComponentsSection({
             <h2 className="text-base font-semibold">
               Building Services & RES Maintenance / Replacements (EN 15459)
             </h2>
-            <InfoTooltip content="Each component uses standard EN 15459:2018 lifespan and annual maintenance % values to compute periodic replacement costs and residual value." />
+            <InfoTooltip content="Service lives and annual rates come from the CRAVEzero EN 15459 catalogue. Enter the initial purchase in the construction breakdown as well. This register supplies future costs and residual credits." />
           </div>
           <p className="text-xs text-muted-foreground">
             List technical systems (heat pumps, boilers, ventilation, PV panels,

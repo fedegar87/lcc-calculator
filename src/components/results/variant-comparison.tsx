@@ -436,7 +436,7 @@ export function VariantComparison({
                   <KPICard title="WLC" value={result.wlc} unit="EUR" />
                   <KPICard
                     title={`LCC/${UNITS.m2}`}
-                    value={result.kpiLCCPerM2 ?? 0}
+                    value={result.kpiLCCPerM2}
                     unit={UNITS.EUR_m2}
                   />
                 </div>

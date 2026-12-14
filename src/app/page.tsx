@@ -27,7 +27,7 @@ export default function Home() {
           <div className="flex items-center gap-3">
             <LandingNav mode="mobile" />
             <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-              v1.0 preview
+              v1.1
             </span>
           </div>
         </header>

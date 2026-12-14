@@ -20,7 +20,7 @@ const STEPS: Array<{ title: string; body: string }> = [
   },
   {
     title: "Conduct life-cycle cost analysis",
-    body: "LCC across design, construction, operation, maintenance and end-of-life — balance capex vs. opex.",
+    body: "Compare design, construction, energy and maintenance over the chosen period. Demolition and disposal are excluded.",
   },
   {
     title: "Quantify co-benefits",

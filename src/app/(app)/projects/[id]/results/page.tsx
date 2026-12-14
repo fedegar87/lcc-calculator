@@ -355,7 +355,7 @@ export default function ResultsPage() {
                 <DropdownMenuItem
                   onClick={() => setFormulaMode("excel_bugfixed")}
                 >
-                  Standard ISO 15686-5 (Bugfixed)
+                  Project LCC (corrected method)
                   {formulaMode === "excel_bugfixed" && (
                     <Check className="ml-auto size-4" />
                   )}
@@ -363,7 +363,7 @@ export default function ResultsPage() {
                 <DropdownMenuItem
                   onClick={() => setFormulaMode("excel_replica")}
                 >
-                  Exact Legacy Excel Replica
+                  Legacy workbook conventions
                   {formulaMode === "excel_replica" && (
                     <Check className="ml-auto size-4" />
                   )}

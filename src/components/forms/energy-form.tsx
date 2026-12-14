@@ -624,7 +624,11 @@ function EnergyConsumptionSection({
     values.pvProductionMode === "total"
       ? (values.pvProductionKwh ?? 0)
       : (values.pvSpecificProduction ?? 0) * treatedFloorArea;
-  const pvPrice = existingPrices.get(13)?.pricePerKwh ?? 0;
+  function firstYearPrice(index: number) {
+    const source = existingPrices.get(index);
+    return source ? source.pricePerKwh * (1 + source.annualIncrease) : 0;
+  }
+  const pvPrice = firstYearPrice(13);
 
   return (
     <GlassCard>
@@ -703,16 +707,8 @@ function EnergyConsumptionSection({
               const kwh2 = sys2Val
                 ? (sys2Val.specificConsumption ?? 0) * treatedFloorArea
                 : 0;
-              const price1 =
-                sys1Val.energySourceIndex > 1
-                  ? (existingPrices.get(sys1Val.energySourceIndex)?.pricePerKwh ??
-                    0)
-                  : 0;
-              const price2 =
-                sys2Val && sys2Val.energySourceIndex > 1
-                  ? (existingPrices.get(sys2Val.energySourceIndex)?.pricePerKwh ??
-                    0)
-                  : 0;
+              const price1 = firstYearPrice(sys1Val.energySourceIndex);
+              const price2 = sys2Val ? firstYearPrice(sys2Val.energySourceIndex) : 0;
               const annualCost = kwh1 * price1 + kwh2 * price2;
 
               return (
@@ -789,7 +785,7 @@ function EnergyConsumptionSection({
                 Photovoltaic (PV) Electricity Production
               </h3>
               <p className="text-xs text-muted-foreground">
-                Annual on-site PV generation (offsets operational energy cost).
+                Enter credited kWh once. With gross demand, use a generation-weighted value for self-use and export. With net grid purchases, enter exports only at the sale tariff (source 13).
               </p>
             </div>
           </div>
@@ -1009,8 +1005,7 @@ function EnergyPricesSection({
             Energy Vector Prices & Annual Increase
           </h2>
           <p className="text-xs text-muted-foreground">
-            Unit price (EUR/kWh) and annual price escalation rate (%/year) for
-            the selected energy carriers.
+            Base-year price (EUR/kWh) and real annual change above general inflation. The first operating year includes one price change.
           </p>
         </div>
         {hiddenSourceCount > 0 || showAllSources ? (
@@ -1033,7 +1028,7 @@ function EnergyPricesSection({
             <TableRow>
               <TableHead className="min-w-[240px]">Energy Carrier</TableHead>
               <TableHead className="w-[180px]">Unit Price (EUR/kWh)</TableHead>
-              <TableHead className="w-[180px]">Annual Price Increase (%/y)</TableHead>
+              <TableHead className="w-[180px]">Real Price Change (%/y)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

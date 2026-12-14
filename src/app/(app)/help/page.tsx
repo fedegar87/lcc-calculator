@@ -1,5 +1,6 @@
 "use client";
 
+import { LCC_SCOPE } from "@/engine/method-profiles";
 import { GlassCard } from "@/components/shared/glass-card";
 import { UNITS } from "@/lib/units";
 
@@ -34,11 +35,11 @@ const HELP_SECTIONS = [
       },
       {
         label: "Energy Consumption & PV",
-        copy: `Enter annual demand (${UNITS.kWh_m2_y}) for Heating, Cooling, Ventilation, DHW, Lighting, and Appliances, plus on-site PV production (${UNITS.kWh_y} or ${UNITS.kWh_m2_y}). Total kWh/y and Year 1 EUR/y are calculated live.`,
+        copy: `Enter annual demand (${UNITS.kWh_m2_y}) for heating, cooling, domestic hot water and household electricity, plus on-site PV production (${UNITS.kWh_y} or ${UNITS.kWh_m2_y}). Total kWh/y and Year 1 EUR/y are calculated live.`,
       },
       {
         label: "Energy Vector Prices",
-        copy: `Unit tariffs (€/kWh) and annual price escalation (%) are shown right below your energy demand table, highlighting the carriers actively used by your building.`,
+        copy: `Unit tariffs (€/kWh) and real annual price change above inflation (%) are shown right below your energy demand table, highlighting the carriers actively used by your building.`,
       },
     ],
   },
@@ -58,13 +59,15 @@ const HELP_SECTIONS = [
       {
         label: "Maintenance (Group A + EN 15459) & WLC",
         copy:
-          "Set the annual maintenance % for Group A building elements, configure EN 15459 service component lifespans/maintenance rates, and optionally include Land & Non-Construction costs (WLC).",
+          "Set the annual maintenance % for Group A building elements, select service components from the CRAVEzero reference catalogue, and optionally include Land & Non-Construction costs (WLC).",
       },
     ],
   },
   {
     title: "4. Results & Scenarios",
     items: [
+      { label: "Calculation scope", copy: LCC_SCOPE },
+      { label: "Simple payback", copy: "First year-end when rental and other receipts, after entered taxes and operating costs, recover construction, design and site management. Land, other WLC charges and the residual credit are excluded." },
       {
         label: "KPIs & EUR / EUR/m² Tables",
         copy:
