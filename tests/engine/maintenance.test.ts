@@ -29,9 +29,9 @@ describe('MNT-001/002: Building element maintenance', () => {
     expect(maint.elements[0]).toBe(0);
   });
 
-  it('uses Rint (nominal rate), not RR', () => {
-    // Element cost = 358000 * 0.01 / (1 + 0.0151)^1 = 3526.75
-    expectCurrency(maint.elements[1], 3526.75);
+  it('discounts constant-price maintenance at the real rate', () => {
+    // Independent nominal equivalent of the year-one base-price payment.
+    expectCurrency(maint.elements[1], 3580 * 1.0056 / 1.0151);
   });
 });
 

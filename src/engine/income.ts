@@ -17,8 +17,9 @@ export interface IncomeResult {
 export function computeIncome(
   incomeInput: IncomeInputData | undefined,
   lcc: number,
-  referencePeriod: number,
   realRate: number,
+  initialInvestment: number,
+  annualOperatingCosts: number[], // Year zero is reserved for the initial investment
 ): IncomeResult | null {
   if (!incomeInput) return null;
 
@@ -33,14 +34,17 @@ export function computeIncome(
   );
   const netAnnualIncome = rentIncome + otherIncome;
 
-  // INC-002: Simple payback - null if income is zero or negative
-  const simplePaybackYears =
-    netAnnualIncome > 0 ? lcc / netAnnualIncome : null;
+  // First year-end at which undiscounted receipts cover investment and operations.
+  let balance = -initialInvestment;
+  let simplePaybackYears: number | null = initialInvestment === 0 ? 0 : null;
+  const referencePeriod = annualOperatingCosts.length - 1;
 
   // INC-003: NPV of income stream discounted by real rate
   let npvIncomeStream = 0;
   const discountFactors = computeDiscountFactors(realRate, referencePeriod);
   for (let year = 1; year <= referencePeriod; year++) {
+    balance += netAnnualIncome - annualOperatingCosts[year];
+    if (simplePaybackYears === null && balance >= 0) simplePaybackYears = year;
     npvIncomeStream += netAnnualIncome * discountFactors[year];
   }
   const netPresentValue = npvIncomeStream - lcc;

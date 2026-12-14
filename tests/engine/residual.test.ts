@@ -23,7 +23,7 @@ describe('RES-001: Residual value', () => {
     expect(result.componentResiduals).toHaveLength(2);
   });
 
-  it('heat pump: full residual (lifespan=20, 40%20=0, fraction=1.0)', () => {
+  it('heat pump: exhausted at the end of year 40', () => {
     expectCurrency(result.componentResiduals[0].residual, exp.heatPumpResidual);
   });
 

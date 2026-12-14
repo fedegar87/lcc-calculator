@@ -1,11 +1,12 @@
 // MNT-001 through MNT-004, MNT-BUG-001, CAL-005..008: Maintenance cost calculations
 
 import type { VariantInput, EngineConfig } from './types';
-import { getEN15459Component } from './constants';
+import { serviceSchedule } from './replacements';
 import { getBuildingElementConstructionBase } from './construction';
-import { computeDiscountFactors } from './discount';
+import { computeDiscountFactors, computeRealInterestRate } from './discount';
 
 export interface MaintenanceCostResult {
+  undiscounted: number[]; // Year-end payments before discounting, including renewals
   elements: number[]; // MNT-001: building element maintenance per year
   elementsCumulated: number[]; // MNT-002: cumulated
   services: number[]; // MNT-003 + MNT-004: building service maintenance per year (includes replacements)
@@ -19,17 +20,8 @@ export interface MaintenanceCostResult {
   maintenanceCostPerM2: number; // CAL-008 (0 if area=0)
 }
 
-function resolveMaxReplacementCycles(config: EngineConfig): number | null {
-  if (config.formulaMode === 'excel_replica') {
-    return 3;
-  }
-
-  return config.maxReplacementCycles ?? null;
-}
-
 /**
- * Compute building element and service maintenance costs.
- * CRITICAL: All discounting uses interestRate (Rint, nominal), NOT real rate (DEC-005).
+ * Base-year costs use the real discount rate. The replica preserves workbook discounting.
  */
 export function computeMaintenanceCosts(
   input: VariantInput,
@@ -37,9 +29,10 @@ export function computeMaintenanceCosts(
 ): MaintenanceCostResult {
   const { referencePeriod, interestRate, treatedFloorArea } = input;
   const n = referencePeriod;
-  const maxReplacementCycles = resolveMaxReplacementCycles(config);
+  const rate = config.formulaMode === 'excel_replica'
+    ? interestRate : computeRealInterestRate(interestRate, input.inflationRate);
   const interestDiscountFactors = computeDiscountFactors(
-    interestRate,
+    rate,
     Math.max(n, 9),
   );
 
@@ -50,16 +43,15 @@ export function computeMaintenanceCosts(
   );
 
   const elements = new Array<number>(n + 1);
+  const annualElements = elementConstruction * input.buildingElementMaintenancePercent;
+  const undiscounted = new Array<number>(n + 1).fill(annualElements);
+  undiscounted[0] = 0;
   const elementsCumulated = new Array<number>(n + 1);
   elements[0] = 0;
   elementsCumulated[0] = 0;
 
   for (let year = 1; year <= n; year++) {
-    // MNT-001: totalConstruction * maintenancePercent / (1 + Rint)^year
-    elements[year] =
-      elementConstruction *
-      input.buildingElementMaintenancePercent *
-      interestDiscountFactors[year];
+    elements[year] = annualElements * interestDiscountFactors[year];
     // MNT-002: running sum
     elementsCumulated[year] = elementsCumulated[year - 1] + elements[year];
   }
@@ -90,23 +82,13 @@ export function computeMaintenanceCosts(
       : null;
 
   for (const sc of serviceComponents) {
-    const component = getEN15459Component(sc.en15459ComponentIndex);
-    const lifespan =
-      sc.lifespanOverride ?? (component ? component.lifespanAvg : 0);
-    const maintenancePct =
-      sc.maintenancePctOverride ??
-      (component && component.maintenancePctAvg !== null
-        ? component.maintenancePctAvg
-        : 0);
-
-    let replacementsUsed = 0;
+    const { life, annualRate, lastInstallation } = serviceSchedule(sc, n, config);
 
     for (let year = 1; year <= n; year++) {
       const isReplacementYear =
-        lifespan > 0 &&
-        year % lifespan === 0 &&
-        (maxReplacementCycles === null ||
-          replacementsUsed < maxReplacementCycles);
+        year <= lastInstallation && year % life === 0;
+      const payment = sc.constructionCost * (isReplacementYear ? 1 : annualRate);
+      undiscounted[year] += payment;
 
       if (isReplacementYear) {
         // MNT-004: Replacement - charge full construction cost
@@ -121,12 +103,11 @@ export function computeMaintenanceCosts(
           exponent = 9;
         }
 
-        services[year] += sc.constructionCost * interestDiscountFactors[exponent];
-        replacementsUsed++;
+        services[year] += payment * interestDiscountFactors[exponent];
       } else {
         // MNT-003: Annual maintenance
         services[year] +=
-          sc.constructionCost * maintenancePct * interestDiscountFactors[year];
+          payment * interestDiscountFactors[year];
       }
     }
   }
@@ -155,6 +136,7 @@ export function computeMaintenanceCosts(
     treatedFloorArea > 0 ? totalMaintenance / treatedFloorArea : 0;
 
   return {
+    undiscounted,
     elements,
     elementsCumulated,
     services,

@@ -9,9 +9,10 @@ const rr = computeRealInterestRate(
 );
 const lcc = GOLDEN_EXPECTED.aggregate.lcc;
 const exp = GOLDEN_EXPECTED.income;
+const operatingCosts = [0, ...Array<number>(40).fill(20000)];
 
 describe('INC-001: Net annual income', () => {
-  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, 40, rr);
+  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, rr, 467000, operatingCosts);
 
   it('computes net annual income', () => {
     expect(result).not.toBeNull();
@@ -24,7 +25,7 @@ describe('INC-001: Net annual income', () => {
 });
 
 describe('INC-002: Simple payback', () => {
-  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, 40, rr);
+  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, rr, 467000, operatingCosts);
 
   it('computes payback years', () => {
     expectRate(result!.simplePaybackYears!, exp.simplePaybackYears);
@@ -34,8 +35,7 @@ describe('INC-002: Simple payback', () => {
     const zeroIncome = computeIncome(
       { rents: [], otherIncomes: [] },
       lcc,
-      40,
-      rr,
+      rr, 467000, operatingCosts,
     );
     expect(zeroIncome!.simplePaybackYears).toBeNull();
   });
@@ -44,15 +44,14 @@ describe('INC-002: Simple payback', () => {
     const negIncome = computeIncome(
       { rents: [{ monthlyPerM2: 1, area: 10, taxes: 99999 }], otherIncomes: [] },
       lcc,
-      40,
-      rr,
+      rr, 467000, operatingCosts,
     );
     expect(negIncome!.simplePaybackYears).toBeNull();
   });
 });
 
 describe('INC-003: NPV income stream', () => {
-  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, 40, rr);
+  const result = computeIncome(GOLDEN_INPUT.incomeInput, lcc, rr, 467000, operatingCosts);
 
   it('npvIncomeStream', () => {
     expectCurrency(result!.npvIncomeStream, exp.npvIncomeStream);
@@ -65,7 +64,7 @@ describe('INC-003: NPV income stream', () => {
 
 describe('Income: no input', () => {
   it('returns null when incomeInput is undefined', () => {
-    const result = computeIncome(undefined, lcc, 40, rr);
+    const result = computeIncome(undefined, lcc, rr, 467000, operatingCosts);
     expect(result).toBeNull();
   });
 });

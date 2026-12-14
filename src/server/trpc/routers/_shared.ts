@@ -325,8 +325,8 @@ export function buildVariantInput(
     ];
 
     const hasAnyValue =
-      rents.some((r) => r.monthlyPerM2 !== 0 || r.area !== 0) ||
-      otherIncomes.some((o) => o.amount !== 0);
+      rents.some((r) => r.monthlyPerM2 !== 0 || r.area !== 0 || r.taxes !== 0) ||
+      otherIncomes.some((o) => o.amount !== 0 || o.taxes !== 0);
 
     if (hasAnyValue) {
       incomeInput = {

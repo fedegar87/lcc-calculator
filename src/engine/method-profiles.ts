@@ -1,5 +1,7 @@
 export const DEFAULT_METHOD_PROFILE = "CRAVEZERO_LEGACY" as const;
 
+export const LCC_SCOPE = "Building LCC covers design, construction, site management, energy and maintenance including service replacements. Demolition and disposal are excluded. The service-component residual credit is reported separately.";
+
 export type MethodProfileId =
   | "CRAVEZERO_LEGACY"
   | "EPBD_2025_DRAFT"

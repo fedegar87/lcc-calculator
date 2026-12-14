@@ -91,16 +91,16 @@
       }
     },
     "maintenance": {
-      "elementsYear1": 3526.7461333858737,
-      "elementsYear10": 3081.7311547885165,
-      "elementsCumulatedYear40": 106903.48451982642,
-      "servicesYear1": 1226.4801497389421,
-      "servicesYear15": 14795.368965362177,
-      "servicesYear20": 26468.839146662052,
-      "servicesYear30": 11816.623094261928,
-      "servicesCumulatedYear40": 106477.1299123935,
-      "totalMaintenance": 213380.61443221994,
-      "maintenanceCostPerM2": 121.93177967555425
+      "elementsYear1": 3546.495911732835,
+      "elementsYear10": 3258.7226233678443,
+      "elementsCumulatedYear40": 118791.43968855025,
+      "servicesYear1": 1233.3484385774802,
+      "servicesYear15": 16088.100485906903,
+      "servicesYear20": 29596.488594276452,
+      "servicesYear30": 13971.76665288194,
+      "servicesCumulatedYear40": 97916.1175599667,
+      "totalMaintenance": 216707.55724851688,
+      "maintenanceCostPerM2": 123.83288985629537
     },
     "maintenanceReplica": {
       "servicesYear15": 16148.01014277021,
@@ -121,31 +121,31 @@
       "buildingSiteManagement": 12000,
       "energyConsumed": 947475.311017852,
       "energyProduced": 75349.52721992528,
-      "maintenanceAtRefPeriod": 213380.61443221994,
-      "operationAndMaintenance": 1085506.3982301466,
-      "lcc": 1552506.3982301466,
-      "wlc": 1785806.3982301466
+      "maintenanceAtRefPeriod": 216707.55724851688,
+      "operationAndMaintenance": 1088833.3410464437,
+      "lcc": 1555833.3410464437,
+      "wlc": 1789133.3410464437
     },
     "kpis": {
       "investmentCost": 467000,
       "kpiDesignOverInvestmentCost": 0.05353319057815846,
       "kpiConstructionOverInvestmentCost": 0.5460385438972163,
       "kpiLaborOverInvestmentCost": 0.3533190578158458,
-      "kpiOMOverInvestmentCost": 2.3244248356105923,
-      "kpiLCCPerM2": 887.1465132743695,
-      "kpiWLCPerM2": 1020.4607989886553
+      "kpiOMOverInvestmentCost": 2.331548910163691,
+      "kpiLCCPerM2": 889.0476234551106,
+      "kpiWLCPerM2": 1022.3619091693964
     },
     "residual": {
-      "heatPumpResidual": 24028.43692738462,
+      "heatPumpResidual": 0,
       "ventilationResidual": 4119.1606161230775,
-      "totalResidualValue": 28147.597543507698,
-      "lccNetResidual": 1524358.8006866388
+      "totalResidualValue": 4119.160616123114,
+      "lccNetResidual": 1551714.1804303206
     },
     "income": {
       "netAnnualIncome": 118000,
-      "simplePaybackYears": 13.156833883306327,
+      "simplePaybackYears": 5,
       "npvIncomeStream": 3915472.034427059,
-      "netPresentValue": 2362965.6361969123
+      "netPresentValue": 2359638.693380615
     }
   }
 }

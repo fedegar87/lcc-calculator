@@ -66,7 +66,10 @@ export function validateVariantInput(input: VariantInput): string[] {
   checkNonNegative(errors, 'Treated floor area', input.treatedFloorArea);
 
   const activePriceIndexes = new Set<number>();
+  const priceIndexes = new Set<number>();
   for (const price of input.energyPrices) {
+    if (priceIndexes.has(price.index)) errors.push("Duplicate energy price index " + price.index);
+    priceIndexes.add(price.index);
     const label = `Energy source price ${price.index}`;
     if (!Number.isInteger(price.index) || price.index < 1 || price.index > 19) {
       errors.push(`Energy source price index ${price.index} out of range (1-19)`);
@@ -104,12 +107,15 @@ export function validateVariantInput(input: VariantInput): string[] {
     if (!isFiniteNumber(ei.specificConsumption)) continue;
     const activity = hasActiveConsumption(ei);
     const isPv = ei.endUse === 'PV_PRODUCTION';
+    if (input.treatedFloorArea === 0 && ei.specificConsumption > 0 && !(isPv && ei.pvProductionKwh)) {
+      errors.push('Positive floor area required for area-based energy input ' + ei.endUse);
+    }
     if (activity && ei.energySourceIndex <= 1 && !isPv) {
       errors.push(
         `Energy input ${ei.endUse} has consumption but no energy source selected`,
       );
     }
-    if (!activity && ei.energySourceIndex > 1) {
+    if (!isPv && !activity && ei.energySourceIndex > 1) {
       errors.push(
         `Energy input ${ei.endUse} has source ${ei.energySourceIndex} selected with zero consumption`,
       );
@@ -136,6 +142,9 @@ export function validateVariantInput(input: VariantInput): string[] {
 
   // EN 15459 component index: valid range 1-79
   for (const sc of input.serviceComponents) {
+    if (sc.lifespanOverride !== undefined && (!Number.isInteger(sc.lifespanOverride) || sc.lifespanOverride < 1))
+      errors.push('Service life override must be a positive whole number of years');
+    checkOptionalNonNegative(errors, 'Service maintenance rate override', sc.maintenancePctOverride);
     checkNonNegative(
       errors,
       `Service component ${sc.name} construction cost`,

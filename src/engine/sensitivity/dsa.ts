@@ -38,9 +38,12 @@ export function runDSA(
 
   const started = Date.now();
   const baseline = calculateLCC(input, engineConfig);
-  const baselineOutputs = new Map<OutputId, number>(
-    cfg.outputs.map((o) => [o, readOutput(baseline, o)]),
-  );
+  const baselineOutputs = new Map<OutputId, number>();
+  for (const output of cfg.outputs) {
+    const value = readOutput(baseline, output);
+    if (value === 0) throw new Error('Relative sensitivity is undefined for zero baseline output: ' + output);
+    baselineOutputs.set(output, value);
+  }
 
   const entries: DSAEntry[] = [];
   const skipped: ParameterId[] = [];
@@ -79,9 +82,9 @@ export function runDSA(
       const plusValue = readOutput(plusResult, output);
       const minusValue = readOutput(minusResult, output);
 
-      const relPlus = baseValue !== 0 ? (plusValue - baseValue) / baseValue : 0;
+      const relPlus = (plusValue - baseValue) / baseValue;
       const relMinus =
-        baseValue !== 0 ? (minusValue - baseValue) / baseValue : 0;
+        (minusValue - baseValue) / baseValue;
       const sensitivityIndex = (Math.abs(relPlus) + Math.abs(relMinus)) / 2 /
         cfg.delta;
 

@@ -3,7 +3,7 @@ import { DEFAULT_METHOD_PROFILE } from './method-profiles';
 import type { MethodProfileId } from './method-profiles';
 export type { MethodProfileId } from './method-profiles';
 
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '1.1.0';
 
 export type FormulaMode = 'excel_replica' | 'excel_bugfixed';
 export type LandCostMode = 'UNIT_PRICE' | 'TOTAL_COST';
@@ -144,12 +144,13 @@ export interface VariantInput {
 // --- Output interfaces ---
 
 export interface YearlyEnergyCosts {
-  nominal: number[];    // ENR-001: nominal costs per year
+  nominal: number[];    // Legacy field name: undiscounted costs; base-year euros in corrected mode
   actualized: number[]; // ENR-002: actualized (discounted) costs per year
   cumulated: number[];  // ENR-003: cumulative actualized costs
 }
 
 export interface LCCResult {
+  treatedFloorArea: number;
   // Metadata
   engineVersion: string;
   formulaMode: FormulaMode;

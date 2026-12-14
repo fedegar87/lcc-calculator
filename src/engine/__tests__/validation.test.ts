@@ -113,8 +113,9 @@ describe('validateVariantInput', () => {
     expect(errors.some((e) => e.toLowerCase().includes('treated floor area'))).toBe(true);
   });
 
-  it('accepts treatedFloorArea = 0 (KPIs will be null)', () => {
+  it('accepts treatedFloorArea = 0 without specific demand', () => {
     const input = validInput();
+    input.energyInputs = [];
     input.treatedFloorArea = 0;
     const errors = validateVariantInput(input);
     expect(errors).toEqual([]);

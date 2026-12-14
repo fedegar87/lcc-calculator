@@ -4,7 +4,7 @@ import { inputWith, baseInput, BUGFIXED_CONFIG } from './helpers';
 
 describe('Edge case: treatedFloorArea = 0', () => {
   const result = calculateLCC(
-    inputWith({ treatedFloorArea: 0 }),
+    inputWith({ treatedFloorArea: 0, energyInputs: [] }),
     BUGFIXED_CONFIG,
   );
 

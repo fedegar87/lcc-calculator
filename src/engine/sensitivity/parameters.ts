@@ -228,7 +228,8 @@ export function resolveAbsoluteBounds(
     return { min: bounds.min, max: bounds.max, bounds };
   }
   const b = spec.baseline(input);
-  return { min: b * (1 + bounds.min), max: b * (1 + bounds.max), bounds };
+  const endpoints = [b * (1 + bounds.min), b * (1 + bounds.max)];
+  return { min: Math.min(...endpoints), max: Math.max(...endpoints), bounds };
 }
 
 export { cloneInput, categoryTotal, scaleCategory, CATEGORY_MAINTENANCE_MAP };

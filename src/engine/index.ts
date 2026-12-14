@@ -55,6 +55,11 @@ export function calculateLCC(
     throw new Error(`Invalid input: ${errors.join(', ')}`);
   }
 
+  if (engineConfig.maxReplacementCycles != null &&
+      (!Number.isInteger(engineConfig.maxReplacementCycles) || engineConfig.maxReplacementCycles < 0)) {
+    throw new Error('Replacement limit must be a non-negative whole number');
+  }
+
   // 2. DISCOUNT (FIN-001, FIN-002)
   const rr = computeRealInterestRate(
     input.interestRate,
@@ -84,6 +89,7 @@ export function calculateLCC(
     input.serviceComponents,
     input.referencePeriod,
     rr,
+    engineConfig,
   );
   const lccNetResidual = agg.lcc - residual.totalResidualValue;
 
@@ -91,13 +97,17 @@ export function calculateLCC(
   const income = computeIncome(
     input.incomeInput,
     agg.lcc,
-    input.referencePeriod,
     rr,
+    agg.totalConstruction + agg.designCosts + agg.buildingSiteManagement,
+    maintenance.undiscounted.map((cost, year) => cost + energy.heating.nominal[year]
+      + energy.cooling.nominal[year] + energy.dhw.nominal[year]
+      + energy.household.nominal[year] - energy.pv.nominal[year]),
   );
 
   // 8. ASSEMBLE with output rounding (2dp EUR, 4dp rates)
   return {
     engineVersion: ENGINE_VERSION,
+    treatedFloorArea: input.treatedFloorArea,
     formulaMode: engineConfig.formulaMode,
     methodProfile:
       engineConfig.methodProfile ?? DEFAULT_ENGINE_CONFIG.methodProfile!,

@@ -56,6 +56,7 @@ describe('excel_replica parity for construction-derived totals', () => {
       baseInput.wlcInput,
       zeroEnergy,
       {
+        undiscounted: [0, 0],
         elements: [0, 0],
         elementsCumulated: [0, 0],
         services: [0, 0],
@@ -76,6 +77,7 @@ describe('excel_replica parity for construction-derived totals', () => {
       baseInput.wlcInput,
       zeroEnergy,
       {
+        undiscounted: [0, 0],
         elements: [0, 0],
         elementsCumulated: [0, 0],
         services: [0, 0],
@@ -103,7 +105,7 @@ describe('excel_replica parity for construction-derived totals', () => {
     const bugfixed = computeMaintenanceCosts(baseInput, BUGFIXED_CONFIG);
 
     expect(replica.elements[1]).toBeCloseTo(150 * 0.1 / 1.03, 10);
-    expect(bugfixed.elements[1]).toBeCloseTo(175 * 0.1 / 1.03, 10);
+    expect(bugfixed.elements[1]).toBeCloseTo(175 * 0.1 * 1.01 / 1.03, 10);
   });
 
   it('keeps the row-62 replica bug stable even when raw service component order changes', () => {
