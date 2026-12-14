@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useSaveStatus } from "@/hooks/use-save-status";
 
 interface Variant {
   id: string;
@@ -35,6 +36,7 @@ interface VariantTabsProps {
   projectId: string;
   variants: Variant[];
   activeVariantId: string;
+  canEdit: boolean;
   onVariantChange: (variantId: string) => void;
 }
 
@@ -61,9 +63,11 @@ export function VariantTabs({
   projectId,
   variants,
   activeVariantId,
+  canEdit,
   onVariantChange,
 }: VariantTabsProps) {
   const trpc = useTRPC();
+  const { queue } = useSaveStatus();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [creationMode, setCreationMode] = useState<
@@ -73,11 +77,12 @@ export function VariantTabs({
 
   const addVariant = useMutation(
     trpc.project.addVariant.mutationOptions({
-      onSuccess: (data) => {
+      onSuccess: async (data) => {
         toast.success(`${humanLabel(data.label)} created`);
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: trpc.project.getById.queryKey({ projectId }) }),
+          queryClient.invalidateQueries({ queryKey: trpc.project.list.queryKey() }),
+        ]);
         setDialogOpen(false);
         setDescription("");
         onVariantChange(data.id);
@@ -89,11 +94,12 @@ export function VariantTabs({
   );
   const cloneVariant = useMutation(
     trpc.project.cloneVariant.mutationOptions({
-      onSuccess: (data) => {
+      onSuccess: async (data) => {
         toast.success(`${humanLabel(data.label)} cloned from existing data`);
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: trpc.project.getById.queryKey({ projectId }) }),
+          queryClient.invalidateQueries({ queryKey: trpc.project.list.queryKey() }),
+        ]);
         setDialogOpen(false);
         setDescription("");
         setCreationMode("clone_base");
@@ -106,7 +112,7 @@ export function VariantTabs({
   );
 
   const nextLabel = getNextVariantLabel(variants);
-  const canAdd = nextLabel !== null;
+  const canAdd = canEdit && nextLabel !== null;
   const isPending = addVariant.isPending || cloneVariant.isPending;
   const baseVariantId = variants.find((variant) => variant.label === "BASE")?.id;
 
@@ -117,8 +123,8 @@ export function VariantTabs({
     return baseVariantId ?? activeVariantId;
   }, [activeVariantId, baseVariantId, creationMode]);
 
-  function handleCreateVariant() {
-    if (!nextLabel) return;
+  async function handleCreateVariant() {
+    if (!nextLabel || !canEdit || !(await queue.flush())) return;
 
     const trimmedDescription = description.trim() || undefined;
     if (creationMode === "empty") {
@@ -157,6 +163,7 @@ export function VariantTabs({
               <button
                 key={v.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => onVariantChange(v.id)}
                 title={v.description || humanLabel(v.label)}
                 className={cn(
@@ -201,14 +208,19 @@ export function VariantTabs({
 
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Starting data</Label>
+                <Label htmlFor="starting-data">Starting data</Label>
                 <Select
+                  items={{
+                    clone_base: "Copy from Base Case",
+                    clone_current: "Copy from active scenario",
+                    empty: "Start blank",
+                  }}
                   value={creationMode}
                   onValueChange={(value) => {
                     if (value) setCreationMode(value as typeof creationMode);
                   }}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="starting-data">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

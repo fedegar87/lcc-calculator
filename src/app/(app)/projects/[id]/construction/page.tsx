@@ -17,7 +17,7 @@ export default function ConstructionPage() {
     trpc.project.getById.queryOptions({ projectId })
   );
 
-  const variantId = searchParams.get("v") ?? project?.variants[0]?.id ?? "";
+  const variantId = searchParams.get("v") ?? project?.variants.find(v => v.label === "BASE")?.id ?? "";
 
   if (!variantId) {
     return (

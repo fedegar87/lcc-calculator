@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { Controller, type Control, type FieldValues, type Path } from "react-hook-form";
 import { NumericFormat } from "react-number-format";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { percentageInput } from "./financial-drafts";
 
 interface PercentInputProps<T extends FieldValues> {
   name: Path<T>;
@@ -13,6 +13,8 @@ interface PercentInputProps<T extends FieldValues> {
   label: string;
   placeholder?: string;
   hint?: string;
+  decimalScale?: number;
+  allowNegative?: boolean;
 }
 
 export function PercentInput<T extends FieldValues>({
@@ -21,9 +23,9 @@ export function PercentInput<T extends FieldValues>({
   label,
   placeholder,
   hint,
+  decimalScale = 6,
+  allowNegative = true,
 }: PercentInputProps<T>) {
-  const [helperText, setHelperText] = useState<string | null>(null);
-
   return (
     <Controller
       name={name}
@@ -35,53 +37,31 @@ export function PercentInput<T extends FieldValues>({
             {...field}
             getInputRef={ref}
             id={name}
-            value={typeof value === "number" ? value * 100 : undefined}
-            onValueChange={(vals) => {
-              const rawValue = vals.value ?? "";
-              const displayVal = vals.floatValue;
-
-              if (displayVal == null) {
-                setHelperText(null);
-                onChange(null);
-                return;
-              }
-
-              let nextValue = displayVal / 100;
-              let nextHelper: string | null = null;
-
-              if (
-                rawValue.includes(".") &&
-                Math.abs(displayVal) <= 1
-              ) {
-                nextValue = displayVal;
-                nextHelper = `Interpreted ${rawValue} as ${(displayVal * 100).toFixed(2)}%.`;
-              } else if (Math.abs(displayVal) > 100) {
-                nextHelper =
-                  "This looks larger than 100%. Review the value before leaving the field.";
-              }
-
-              setHelperText(nextHelper);
-              onChange(nextValue);
+            value={typeof value === "number" ? value * 100 : ""}
+            onValueChange={({ floatValue }, { source }) => {
+              if (source === "event") onChange(percentageInput(floatValue));
             }}
-            decimalScale={4}
+            decimalScale={decimalScale}
+            allowNegative={allowNegative}
             suffix=" %"
             placeholder={placeholder}
             customInput={Input}
             className={cn(fieldState.invalid && "border-destructive")}
             aria-describedby={
-              helperText || hint ? `${name}-help` : undefined
+              hint || fieldState.error ? `${name}-help` : undefined
             }
+            aria-invalid={fieldState.invalid}
           />
-          {(helperText || hint) && !fieldState.error && (
+          {hint && !fieldState.error && (
             <p
               id={`${name}-help`}
               className="text-xs text-muted-foreground"
             >
-              {helperText ?? hint}
+              {hint}
             </p>
           )}
           {fieldState.error && (
-            <p className="text-sm text-destructive">{fieldState.error.message}</p>
+            <p id={`${name}-help`} className="text-sm text-destructive">{fieldState.error.message}</p>
           )}
         </div>
       )}

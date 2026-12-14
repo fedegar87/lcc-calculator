@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm, useFieldArray, Controller } from "react-hook-form";
@@ -9,16 +9,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@/server/trpc/client";
 import { useSaveStatus } from "@/hooks/use-save-status";
+import { useInvalidateVariant } from "./shared/use-invalidate-variant";
 import { useAutosave } from "@/hooks/use-autosave";
 import { GlassCard } from "@/components/shared/glass-card";
 import { InfoTooltip } from "@/components/shared/info-tooltip";
-import { SliderInput } from "@/components/shared/slider-input";
+import { PercentInput } from "./shared/percent-input";
 import { CurrencyInput } from "@/components/forms/shared/currency-input";
 import { NumberInput } from "@/components/forms/shared/number-input";
 import { EN15459Combobox } from "@/components/forms/shared/en15459-combobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -38,7 +38,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { NumericFormat } from "react-number-format";
-import { toast } from "sonner";
+import { useRowDrafts } from "@/hooks/use-row-drafts";
+import { getEN15459Component } from "@/engine/constants";
+import { formatEuros, emptyCosts, initialLayer, type AggregateCosts } from "./shared/financial-drafts";
 import { UNITS } from "@/lib/units";
 import { cn } from "@/lib/utils";
 
@@ -86,7 +88,7 @@ interface CategoryDef {
 // -- Schemas --
 
 const maintenanceSchema = z.object({
-  buildingElementMaintenancePercent: z.number().min(0).max(100),
+  buildingElementMaintenancePercent: z.number().min(0).max(1),
 });
 
 type MaintenanceValues = z.infer<typeof maintenanceSchema>;
@@ -94,8 +96,6 @@ type MaintenanceValues = z.infer<typeof maintenanceSchema>;
 const wlcInputSchema = z.object({
   landCostMode: z.enum(["UNIT_PRICE", "TOTAL_COST"]),
   landArea: z.number().nullable().optional(),
-  buildingIndex: z.number().nullable().optional(),
-  floorHeight: z.number().nullable().optional(),
   landPrice: z.number().nullable().optional(),
   landCostTotal: z.number().nullable().optional(),
   enablingCost1: z.number().nullable().optional(),
@@ -124,13 +124,6 @@ const designCostsSchema = z.object({
 });
 
 type DesignCostsValues = z.infer<typeof designCostsSchema>;
-
-function formatCurrency(val: number, decimals = 0): string {
-  return val.toLocaleString("en-US", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
 
 function getEffectiveCategoryCosts(costItem: CostItem | undefined) {
   if (!costItem) {
@@ -184,14 +177,18 @@ function DetailLayerRow({
   return (
     <div className="grid grid-cols-1 gap-2 rounded-lg border bg-background p-2.5 sm:grid-cols-2 lg:grid-cols-[minmax(180px,1fr)_90px_105px_115px_115px_100px_100px_32px] lg:items-center">
       <Input
-        defaultValue={detail.description ?? ""}
+        value={detail.description ?? ""}
+        aria-label="Layer description"
         placeholder="Layer / item description"
         className="h-8 text-xs"
-        onBlur={(e) => onUpdate("description", e.target.value)}
+        onChange={(e) => onUpdate("description", e.target.value)}
       />
       <NumericFormat
         value={detail.area || ""}
-        onValueChange={(v) => onUpdate("area", v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source === "event") onUpdate("area", v.floatValue ?? 0);
+        }}
+        allowNegative={false}
         decimalScale={2}
         placeholder={`Area (${UNITS.m2})`}
         customInput={Input}
@@ -200,9 +197,12 @@ function DetailLayerRow({
       />
       <NumericFormat
         value={detail.unitPrice || ""}
-        onValueChange={(v) => onUpdate("unitPrice", v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source === "event") onUpdate("unitPrice", v.floatValue ?? 0);
+        }}
+        allowNegative={false}
         thousandSeparator=","
-        decimalScale={2}
+        decimalScale={4}
         placeholder="Unit €/m²"
         customInput={Input}
         className="h-8 text-right text-xs tabular-nums"
@@ -210,7 +210,10 @@ function DetailLayerRow({
       />
       <NumericFormat
         value={detail.materialCost || ""}
-        onValueChange={(v) => onUpdate("materialCost", v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source === "event") onUpdate("materialCost", v.floatValue ?? 0);
+        }}
+        allowNegative={false}
         thousandSeparator=","
         decimalScale={2}
         placeholder="Material (€)"
@@ -220,7 +223,10 @@ function DetailLayerRow({
       />
       <NumericFormat
         value={detail.laborCost || ""}
-        onValueChange={(v) => onUpdate("laborCost", v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source === "event") onUpdate("laborCost", v.floatValue ?? 0);
+        }}
+        allowNegative={false}
         thousandSeparator=","
         decimalScale={2}
         placeholder="Labor (€)"
@@ -230,7 +236,10 @@ function DetailLayerRow({
       />
       <NumericFormat
         value={detail.otherCost || ""}
-        onValueChange={(v) => onUpdate("otherCost", v.floatValue ?? 0)}
+        onValueChange={(v, { source }) => {
+          if (source === "event") onUpdate("otherCost", v.floatValue ?? 0);
+        }}
+        allowNegative={false}
         thousandSeparator=","
         decimalScale={2}
         placeholder="Other (€)"
@@ -239,7 +248,7 @@ function DetailLayerRow({
         aria-label="Other cost"
       />
       <div className="text-right text-xs font-medium tabular-nums">
-        €{formatCurrency(rowTotal)}
+        €{formatEuros(rowTotal)}
       </div>
       <Button
         type="button"
@@ -265,7 +274,7 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const { setStatus } = useSaveStatus();
+  const { queue, status } = useSaveStatus();
 
   const initialSection = searchParams.get("section");
   const [activeTab, setActiveTab] = useState<
@@ -277,296 +286,106 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
   >({});
   const [hideEmptyCategories, setHideEmptyCategories] = useState(false);
 
-  const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>(
-    {}
-  );
-  const pendingUpdates = useRef<
-    Record<string, Record<string, number | string>>
-  >({});
-  const aggDebounceTimers = useRef<
-    Record<string, ReturnType<typeof setTimeout>>
-  >({});
+  const categoriesQuery = useQuery(trpc.reference.costCategories.queryOptions());
+  const variantQuery = useQuery(trpc.variant.getById.queryOptions({ variantId }));
+  const variant = variantQuery.data;
+  const categories = categoriesQuery.data ?? [];
+  const invalidate = useInvalidateVariant(variantId);
+  const upsertCostItem = useMutation(trpc.costItem.upsert.mutationOptions({ onSuccess: invalidate }));
+  const upsertDetail = useMutation(trpc.costItem.upsertDetail.mutationOptions({ onSuccess: invalidate }));
+  const deleteDetail = useMutation(trpc.costItem.deleteDetail.mutationOptions({ onSuccess: invalidate }));
+  const upsertService = useMutation(trpc.variant.upsertServiceComponent.mutationOptions({ onSuccess: invalidate }));
+  const deleteService = useMutation(trpc.variant.deleteServiceComponent.mutationOptions({ onSuccess: invalidate }));
 
-  // Fetch reference categories
-  const { data: categories = [] } = useQuery(
-    trpc.reference.costCategories.queryOptions()
-  );
+  const [aggregates, editAggregate] = useRowDrafts<AggregateCosts>();
+  const [details, editDetail] = useRowDrafts<Omit<CostItemDetail, "description"> & { description: string }>();
+  const [services, editService] = useRowDrafts<ServiceComponent>();
 
-  // Fetch variant
-  const { data: variant, isPending: variantPending } = useQuery(
-    trpc.variant.getById.queryOptions({ variantId })
-  );
-
-  // Fetch cost items
-  const { data: costItems = [], isPending: costItemsPending } = useQuery(
-    trpc.costItem.listByVariant.queryOptions({ variantId })
-  );
-
-  const serviceComponents = useMemo(
-    () => variant?.serviceComponents ?? [],
-    [variant?.serviceComponents]
-  );
-
-  const invalidateCalculationState = useCallback(() => {
-    queryClient.invalidateQueries({
-      queryKey: trpc.variant.getById.queryKey({ variantId }),
-    });
-    if (variant?.projectId) {
-      queryClient.invalidateQueries({
-        queryKey: trpc.project.getById.queryKey({
-          projectId: variant.projectId,
-        }),
-      });
-    }
-    for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-      queryClient.invalidateQueries({
-        queryKey: trpc.calculation.calculate.queryKey({
-          variantId,
-          formulaMode,
-        }),
-      });
-    }
-  }, [queryClient, trpc, variant?.projectId, variantId]);
-
-  // -- Mutations --
-
-  const upsertCostItem = useMutation(
-    trpc.costItem.upsert.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.costItem.listByVariant.queryKey({ variantId }),
+  const costItems = useMemo(() => {
+    const rows: CostItem[] = (variant?.costItems ?? []).map(item => ({
+      ...item,
+      ...aggregates[item.category],
+      details: item.details.map(detail => ({ ...detail, ...details[detail.id] })),
+    }));
+    for (const [category, patch] of Object.entries(aggregates)) {
+      if (!rows.some(row => row.category === category)) {
+        rows.push({
+          id: "", variantId, category, subcategory: null, description: null, details: [],
+          ...emptyCosts, ...patch,
         });
-        invalidateCalculationState();
-        setStatus("saved");
-      },
-      onError: () => {
-        setStatus("failed");
-        toast.error("Failed to save category cost");
-      },
-    })
-  );
-
-  const upsertDetail = useMutation(
-    trpc.costItem.upsertDetail.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.costItem.listByVariant.queryKey({ variantId }),
-        });
-        invalidateCalculationState();
-        setStatus("saved");
-      },
-      onError: () => {
-        setStatus("failed");
-        toast.error("Failed to save layer detail");
-      },
-    })
-  );
-
-  const deleteDetail = useMutation(
-    trpc.costItem.deleteDetail.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.costItem.listByVariant.queryKey({ variantId }),
-        });
-        invalidateCalculationState();
-        setStatus("saved");
-      },
-      onError: () => {
-        toast.error("Failed to delete layer");
-      },
-    })
-  );
-
-  const upsertServiceComponent = useMutation(
-    trpc.variant.upsertServiceComponent.mutationOptions({
-      onSuccess: () => {
-        invalidateCalculationState();
-        setStatus("saved");
-      },
-      onError: () => {
-        setStatus("failed");
-        toast.error("Failed to save service component");
-      },
-    })
-  );
-
-  const deleteServiceComponent = useMutation(
-    trpc.variant.deleteServiceComponent.mutationOptions({
-      onSuccess: () => {
-        invalidateCalculationState();
-        setStatus("saved");
-      },
-      onError: () => {
-        toast.error("Failed to delete service component");
-      },
-    })
-  );
-
-  // -- Aggregate Cost Handler (Debounced) --
-
-  const handleAggregateUpdate = useCallback(
-    (
-      category: string,
-      field: "materialCostAgg" | "laborCostAgg",
-      value: number
-    ) => {
-      const existing = costItems.find((ci) => ci.category === category);
-      const currentMat = existing?.materialCostAgg ?? 0;
-      const currentLab = existing?.laborCostAgg ?? 0;
-      const nextMat = field === "materialCostAgg" ? value : currentMat;
-      const nextLab = field === "laborCostAgg" ? value : currentLab;
-
-      clearTimeout(aggDebounceTimers.current[category]);
-      aggDebounceTimers.current[category] = setTimeout(() => {
-        setStatus("saving");
-        upsertCostItem.mutate({
-          variantId,
-          category: category as Parameters<
-            typeof upsertCostItem.mutate
-          >[0]["category"],
-          materialCostAgg: nextMat,
-          laborCostAgg: nextLab,
-        });
-      }, 450);
-    },
-    [costItems, setStatus, upsertCostItem, variantId]
-  );
-
-  // -- Detail Layer Handlers --
-
-  const handleDetailUpdate = useCallback(
-    (
-      costItemId: string,
-      detailId: string,
-      field: string,
-      value: number | string
-    ) => {
-      const key = detailId;
-      if (!pendingUpdates.current[key]) {
-        pendingUpdates.current[key] = {};
       }
-      pendingUpdates.current[key][field] = value;
+    }
+    return rows;
+  }, [variant?.costItems, variantId, aggregates, details]);
 
-      clearTimeout(debounceTimers.current[key]);
-      debounceTimers.current[key] = setTimeout(() => {
-        const updates = pendingUpdates.current[key];
-        if (!updates) return;
-        delete pendingUpdates.current[key];
+  const serviceComponents = (variant?.serviceComponents ?? []).map(row => ({
+    ...row, ...services[row.id],
+  }));
 
-        setStatus("saving");
-        upsertDetail.mutate({
-          costItemId,
-          detailId,
-          layerOrder: 0,
-          ...updates,
-        });
-      }, 450);
-    },
-    [setStatus, upsertDetail]
-  );
+  type Category = Parameters<typeof upsertCostItem.mutateAsync>[0]["category"];
 
-  const handleDetailDelete = useCallback(
-    (_costItemId: string, detailId: string) => {
-      clearTimeout(debounceTimers.current[detailId]);
-      delete pendingUpdates.current[detailId];
-      deleteDetail.mutate({ detailId });
-    },
-    [deleteDetail]
-  );
+  function handleAggregateUpdate(category: string, field: keyof AggregateCosts, value: number) {
+    editAggregate(category, { [field]: value }, draft =>
+      upsertCostItem.mutateAsync({ variantId, category: category as Category, ...draft })
+    );
+  }
 
-  const handleDetailAdd = useCallback(
-    async (category: string) => {
-      const existing = costItems.find((ci) => ci.category === category);
-      let costItemId: string;
-      let maxOrder = 0;
-      let seedMat = 0;
-      let seedLab = 0;
+  function handleDetailUpdate(costItemId: string, detailId: string, field: string, value: number | string) {
+    const detail = costItems.find(row => row.id === costItemId)?.details.find(row => row.id === detailId);
+    if (!detail) return;
+    editDetail(detailId, { [field]: value }, draft =>
+      upsertDetail.mutateAsync({ costItemId, detailId, layerOrder: detail.layerOrder, ...draft })
+    );
+  }
 
-      if (existing) {
-        costItemId = existing.id;
-        const details = existing.details ?? [];
-        maxOrder = details.length
-          ? Math.max(0, ...details.map((d) => d.layerOrder))
-          : 0;
-        if (
-          details.length === 0 &&
-          (existing.materialCostAgg > 0 || existing.laborCostAgg > 0)
-        ) {
-          seedMat = existing.materialCostAgg;
-          seedLab = existing.laborCostAgg;
-        }
-      } else {
-        const created = await upsertCostItem.mutateAsync({
-          variantId,
-          category: category as Parameters<
-            typeof upsertCostItem.mutateAsync
-          >[0]["category"],
-        });
-        costItemId = created.id;
-      }
+  async function handleDetailDelete(_costItemId: string, detailId: string) {
+    if (!await queue.flush()) return;
+    queue.schedule("delete-detail-" + detailId, () => deleteDetail.mutateAsync({ detailId }), 0);
+  }
 
-      setExpandedCategories((prev) => ({ ...prev, [category]: true }));
-      upsertDetail.mutate({
-        costItemId,
-        layerOrder: maxOrder + 1,
-        description: seedMat > 0 || seedLab > 0 ? "Main assembly" : "",
-        materialCost: seedMat,
-        laborCost: seedLab,
+  async function handleDetailAdd(category: string) {
+    if (!await queue.flush()) return;
+    setExpandedCategories(previous => ({ ...previous, [category]: true }));
+    queue.schedule(variantId + "-add-layer-" + category, async () => {
+      // Read the acknowledged aggregates, including a category created by the last edit.
+      const current = await queryClient.fetchQuery(trpc.variant.getById.queryOptions({ variantId }));
+      const existing = current.costItems.find(item => item.category === category);
+      const item = existing ?? await upsertCostItem.mutateAsync({ variantId, category: category as Category });
+      const layers = existing?.details ?? [];
+      const costs = initialLayer(layers.length ? undefined : existing);
+      await upsertDetail.mutateAsync({
+        costItemId: item.id,
+        layerOrder: Math.max(0, ...layers.map(row => row.layerOrder)) + 1,
+        description: Object.values(costs).some(cost => cost > 0) ? "Main assembly" : "",
+        ...costs,
       });
-    },
-    [costItems, upsertCostItem, upsertDetail, variantId]
-  );
+    }, 0);
+  }
 
-  // -- Service Component Handlers --
+  function handleServiceComponentUpdate(componentId: string, field: string, value: number | string) {
+    const row = serviceComponents.find(item => item.id === componentId);
+    if (!row) return;
+    editService(componentId, { [field]: value }, draft =>
+      upsertService.mutateAsync({
+        variantId, componentId, name: row.name, constructionCost: row.constructionCost,
+        en15459ComponentIndex: row.en15459ComponentIndex, sortOrder: row.sortOrder, ...draft,
+      })
+    );
+  }
 
-  const handleServiceComponentUpdate = useCallback(
-    (componentId: string, field: string, value: number | string) => {
-      const existing = serviceComponents.find((sc) => sc.id === componentId);
-      if (!existing) return;
+  async function handleServiceComponentDelete(componentId: string) {
+    if (!await queue.flush()) return;
+    queue.schedule("delete-service-" + componentId, () => deleteService.mutateAsync({ componentId }), 0);
+  }
 
-      setStatus("saving");
-      upsertServiceComponent.mutate({
-        variantId,
-        componentId,
-        name: field === "name" ? String(value) : existing.name,
-        constructionCost:
-          field === "constructionCost"
-            ? Number(value)
-            : existing.constructionCost,
-        en15459ComponentIndex:
-          field === "en15459ComponentIndex"
-            ? Number(value)
-            : existing.en15459ComponentIndex,
-        sortOrder: existing.sortOrder,
-      });
-    },
-    [variantId, serviceComponents, setStatus, upsertServiceComponent]
-  );
-
-  const handleServiceComponentDelete = useCallback(
-    (componentId: string) => {
-      deleteServiceComponent.mutate({ componentId });
-    },
-    [deleteServiceComponent]
-  );
-
-  const handleServiceComponentAdd = useCallback(() => {
-    upsertServiceComponent.mutate({
-      variantId,
-      name: "New service component",
-      constructionCost: 0,
-      en15459ComponentIndex: 1,
-    });
-  }, [variantId, upsertServiceComponent]);
-
-  useEffect(() => {
-    const timers = debounceTimers.current;
-    const aggTimers = aggDebounceTimers.current;
-    return () => {
-      Object.values(timers).forEach(clearTimeout);
-      Object.values(aggTimers).forEach(clearTimeout);
-    };
-  }, []);
+  async function handleServiceComponentAdd(index: number) {
+    if (!await queue.flush()) return;
+    const reference = getEN15459Component(index);
+    if (!reference) return;
+    queue.schedule(variantId + "-add-service", () => upsertService.mutateAsync({
+      variantId, name: reference.name, constructionCost: 0, en15459ComponentIndex: index,
+    }), 0);
+  }
 
   // -- Totals Calculation --
 
@@ -599,7 +418,17 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
     };
   }, [costItems, treatedFloorArea]);
 
-  if (costItemsPending || variantPending || !variant) {
+  if (variantQuery.error || categoriesQuery.error) {
+    return (
+      <div role="alert" className="space-y-2">
+        <p>Could not load the cost breakdown.</p>
+        <Button onClick={() => { void variantQuery.refetch(); void categoriesQuery.refetch(); }}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  if (categoriesQuery.isPending || variantQuery.isPending || !variant) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-20 w-full" />
@@ -637,11 +466,11 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
               </div>
               <div className="mt-0.5 flex items-baseline gap-2">
                 <span className="text-xl font-bold tabular-nums">
-                  €{formatCurrency(summary.totalConstruction)}
+                  €{formatEuros(summary.totalConstruction)}
                 </span>
                 {treatedFloorArea > 0 && (
                   <span className="text-xs font-medium text-muted-foreground tabular-nums">
-                    ({formatCurrency(summary.perM2, 0)} {UNITS.EUR_m2})
+                    ({formatEuros(summary.perM2)} {UNITS.EUR_m2})
                   </span>
                 )}
               </div>
@@ -653,14 +482,18 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
               <div>
                 <span className="text-muted-foreground">Materials: </span>
                 <strong className="tabular-nums">
-                  €{formatCurrency(summary.totalMaterials)}
+                  €{formatEuros(summary.totalMaterials)}
                 </strong>
               </div>
               <div>
                 <span className="text-muted-foreground">Labor: </span>
                 <strong className="tabular-nums">
-                  €{formatCurrency(summary.totalLabor)}
+                  €{formatEuros(summary.totalLabor)}
                 </strong>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Other: </span>
+                <strong className="tabular-nums">€{formatEuros(summary.totalOther)}</strong>
               </div>
             </div>
           </div>
@@ -678,7 +511,8 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
               <button
                 key={id}
                 type="button"
-                onClick={() => setActiveTab(id)}
+                aria-pressed={activeTab === id}
+                onClick={async () => { if (await queue.flush()) setActiveTab(id); }}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition-colors",
                   activeTab === id
@@ -733,6 +567,9 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
                   <TableHead className="w-[160px] text-right">
                     Labor (€)
                   </TableHead>
+                  <TableHead className="w-[160px] text-right">
+                    Other (€)
+                  </TableHead>
                   <TableHead className="w-[140px] text-right">
                     Total (€)
                   </TableHead>
@@ -767,10 +604,11 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
                       return {
                         mat: acc.mat + eff.material,
                         lab: acc.lab + eff.labor,
+                        other: acc.other + eff.other,
                         tot: acc.tot + eff.total,
                       };
                     },
-                    { mat: 0, lab: 0, tot: 0 }
+                    { mat: 0, lab: 0, other: 0, tot: 0 }
                   );
 
                   return (
@@ -806,7 +644,6 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
         <div className="space-y-6">
           <MaintenanceConfigSection
             variantId={variantId}
-            projectId={projectId}
             initialPercent={
               variant.maintenanceConfig?.buildingElementMaintenancePercent ??
               0.01
@@ -819,6 +656,7 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
             onServiceComponentUpdate={handleServiceComponentUpdate}
             onServiceComponentDelete={handleServiceComponentDelete}
             onServiceComponentAdd={handleServiceComponentAdd}
+            saving={status === "saving"}
           />
         </div>
       )}
@@ -829,18 +667,16 @@ export function ConstructionForm({ variantId }: ConstructionFormProps) {
           <NonConstructionSection
             variant={variant}
             variantId={variantId}
-            projectId={projectId}
           />
           <DesignCostsSection
             variant={variant}
             variantId={variantId}
-            projectId={projectId}
           />
         </div>
       )}
 
       {/* Step Footer Navigation */}
-      <div className="flex items-center justify-between pt-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <Button
           variant="outline"
           render={
@@ -883,7 +719,7 @@ function GroupRows({
   onDetailDelete,
 }: {
   groupTitle: string;
-  groupTotals: { mat: number; lab: number; tot: number };
+  groupTotals: { mat: number; lab: number; other: number; tot: number };
   categories: CategoryDef[];
   costItems: CostItem[];
   treatedFloorArea: number;
@@ -891,7 +727,7 @@ function GroupRows({
   onToggleExpand: (category: string) => void;
   onAggregateUpdate: (
     category: string,
-    field: "materialCostAgg" | "laborCostAgg",
+    field: keyof AggregateCosts,
     value: number
   ) => void;
   onDetailAdd: (category: string) => void;
@@ -911,17 +747,20 @@ function GroupRows({
           {groupTitle}
         </TableCell>
         <TableCell className="py-2 text-right text-xs font-semibold tabular-nums text-muted-foreground">
-          €{formatCurrency(groupTotals.mat)}
+          €{formatEuros(groupTotals.mat)}
         </TableCell>
         <TableCell className="py-2 text-right text-xs font-semibold tabular-nums text-muted-foreground">
-          €{formatCurrency(groupTotals.lab)}
+          €{formatEuros(groupTotals.lab)}
+        </TableCell>
+        <TableCell className="py-2 text-right text-xs font-semibold tabular-nums text-muted-foreground">
+          €{formatEuros(groupTotals.other)}
         </TableCell>
         <TableCell className="py-2 text-right text-xs font-bold tabular-nums text-foreground">
-          €{formatCurrency(groupTotals.tot)}
+          €{formatEuros(groupTotals.tot)}
         </TableCell>
         <TableCell className="py-2 text-right text-xs font-semibold tabular-nums text-muted-foreground">
           {treatedFloorArea > 0
-            ? formatCurrency(groupTotals.tot / treatedFloorArea, 1)
+            ? formatEuros(groupTotals.tot / treatedFloorArea)
             : "—"}
         </TableCell>
         <TableCell className="py-2" />
@@ -987,7 +826,7 @@ function CategoryTableRow({
   onToggleExpand: () => void;
   onAggregateUpdate: (
     category: string,
-    field: "materialCostAgg" | "laborCostAgg",
+    field: keyof AggregateCosts,
     value: number
   ) => void;
   onDetailAdd: (category: string) => void;
@@ -1010,67 +849,40 @@ function CategoryTableRow({
           <span>{category.label}</span>
         </TableCell>
 
-        {/* Materials (€) */}
-        <TableCell className="text-right">
-          {effective.hasDetails ? (
-            <div className="inline-flex items-center justify-end gap-1.5 px-2 text-sm font-medium tabular-nums">
-              <span>{formatCurrency(effective.material)}</span>
-              <Badge variant="secondary" className="text-[10px]">
-                Layers
-              </Badge>
-            </div>
-          ) : (
-            <NumericFormat
-              value={effective.material || ""}
-              onValueChange={(vals) => {
-                const next = vals.floatValue ?? 0;
-                if (next !== effective.material) {
-                  onAggregateUpdate(category.value, "materialCostAgg", next);
-                }
-              }}
-              thousandSeparator=","
-              decimalScale={0}
-              placeholder="0"
-              customInput={Input}
-              className="ml-auto h-8 w-36 text-right text-sm tabular-nums"
-              aria-label={`${category.label} materials cost`}
-            />
-          )}
-        </TableCell>
-
-        {/* Labor (€) */}
-        <TableCell className="text-right">
-          {effective.hasDetails ? (
-            <div className="px-2 text-sm font-medium tabular-nums">
-              {formatCurrency(effective.labor)}
-            </div>
-          ) : (
-            <NumericFormat
-              value={effective.labor || ""}
-              onValueChange={(vals) => {
-                const next = vals.floatValue ?? 0;
-                if (next !== effective.labor) {
-                  onAggregateUpdate(category.value, "laborCostAgg", next);
-                }
-              }}
-              thousandSeparator=","
-              decimalScale={0}
-              placeholder="0"
-              customInput={Input}
-              className="ml-auto h-8 w-36 text-right text-sm tabular-nums"
-              aria-label={`${category.label} labor cost`}
-            />
-          )}
-        </TableCell>
+        {([
+          ["materialCostAgg", "material", "materials"],
+          ["laborCostAgg", "labor", "labor"],
+          ["otherCostAgg", "other", "other"],
+        ] as const).map(([field, amount, label]) => (
+          <TableCell key={field} className="text-right">
+            {effective.hasDetails ? (
+              <span className="text-sm font-medium tabular-nums">{formatEuros(effective[amount])}</span>
+            ) : (
+              <NumericFormat
+                value={effective[amount] || ""}
+                onValueChange={(vals, { source }) => {
+                  if (source === "event") onAggregateUpdate(category.value, field, vals.floatValue ?? 0);
+                }}
+                allowNegative={false}
+                thousandSeparator=","
+                decimalScale={2}
+                placeholder="0"
+                customInput={Input}
+                className="ml-auto h-8 w-36 text-right text-sm tabular-nums"
+                aria-label={category.label + " " + label + " cost"}
+              />
+            )}
+          </TableCell>
+        ))}
 
         {/* Total (€) */}
         <TableCell className="text-right text-sm font-semibold tabular-nums">
-          {effective.total > 0 ? `€${formatCurrency(effective.total)}` : "—"}
+          {effective.total > 0 ? `€${formatEuros(effective.total)}` : "—"}
         </TableCell>
 
         {/* Specific (€/m²) */}
         <TableCell className="text-right text-xs tabular-nums text-muted-foreground">
-          {perM2 > 0 ? formatCurrency(perM2, 1) : "—"}
+          {perM2 > 0 ? formatEuros(perM2) : "—"}
         </TableCell>
 
         {/* Optional Detail Layers Button */}
@@ -1080,6 +892,8 @@ function CategoryTableRow({
             variant={detailCount > 0 ? "secondary" : "ghost"}
             size="sm"
             className="h-7 px-2 text-xs"
+            aria-expanded={isExpanded}
+            aria-label={category.label + " layers"}
             onClick={onToggleExpand}
           >
             {isExpanded ? (
@@ -1096,13 +910,14 @@ function CategoryTableRow({
       {/* Expanded Stratigraphy / Detail Layers Drawer */}
       {isExpanded && (
         <TableRow className="bg-muted/20 hover:bg-muted/20">
-          <TableCell colSpan={6} className="p-3">
+          <TableCell colSpan={7} className="p-3">
             <div className="space-y-2.5 rounded-xl border bg-muted/30 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs text-muted-foreground">
-                  <strong>{category.label} — Detailed Layers:</strong> Use
-                  layers when you want to compute material cost from{" "}
-                  <code>Area × Unit Price</code> or list individual assemblies.
+                  <strong>{category.label} — Detailed layers.</strong> Material is the higher of the
+                  entered amount and area × unit price. Labor and other costs are added separately.
+                  The first layer inherits all three amounts. Clear the inherited material amount to
+                  use a lower area-based estimate. Deleting the final layer clears the category.
                 </div>
                 <Button
                   type="button"
@@ -1157,52 +972,35 @@ function CategoryTableRow({
 
 function MaintenanceConfigSection({
   variantId,
-  projectId,
   initialPercent,
   groupAConstructionTotal,
 }: {
   variantId: string;
-  projectId: string;
   initialPercent: number;
   groupAConstructionTotal: number;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertMC = useMutation(
-    trpc.variant.upsertMaintenanceConfig.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertMaintenanceConfig.mutationOptions({ onSuccess: invalidate })
   );
 
   const form = useForm<MaintenanceValues>({
     resolver: zodResolver(maintenanceSchema),
     mode: "onBlur",
     defaultValues: {
-      buildingElementMaintenancePercent: initialPercent * 100,
+      buildingElementMaintenancePercent: initialPercent,
     },
   });
 
   const onSave = useCallback(
     async (values: MaintenanceValues) => {
+      if (!maintenanceSchema.safeParse(values).success) {
+        throw new Error("Enter an annual maintenance rate between 0% and 100%.");
+      }
       await upsertMC.mutateAsync({
         variantId,
-        buildingElementMaintenancePercent:
-          values.buildingElementMaintenancePercent / 100,
+        buildingElementMaintenancePercent: values.buildingElementMaintenancePercent,
       });
     },
     [variantId, upsertMC]
@@ -1210,8 +1008,8 @@ function MaintenanceConfigSection({
 
   useAutosave({ control: form.control, onSave });
 
-  const pct = form.watch("buildingElementMaintenancePercent") ?? 0;
-  const annualMaintEur = groupAConstructionTotal * (pct / 100);
+  const rate = form.watch("buildingElementMaintenancePercent") ?? 0;
+  const annualMaintEur = groupAConstructionTotal * rate;
 
   return (
     <GlassCard>
@@ -1223,7 +1021,7 @@ function MaintenanceConfigSection({
           <p className="text-xs text-muted-foreground">
             Annual maintenance allowance for architectural and structural
             elements (A1–A10), expressed as a percentage of their initial
-            construction cost (typically 1.0%–2.0%/year).
+            construction cost. The annual amount shown here is before discounting.
           </p>
         </div>
 
@@ -1233,7 +1031,7 @@ function MaintenanceConfigSection({
               Group A Construction
             </div>
             <div className="text-sm font-semibold tabular-nums">
-              €{formatCurrency(groupAConstructionTotal)}
+              €{formatEuros(groupAConstructionTotal)}
             </div>
           </div>
           <div className="h-7 w-px bg-border" />
@@ -1242,22 +1040,20 @@ function MaintenanceConfigSection({
               Annual Maintenance
             </div>
             <div className="text-sm font-bold text-primary tabular-nums">
-              €{formatCurrency(annualMaintEur)}/yr
+              €{formatEuros(annualMaintEur)}/yr
             </div>
           </div>
         </div>
       </div>
 
       <div className="mt-4 max-w-md">
-        <SliderInput
+        <PercentInput
           name="buildingElementMaintenancePercent"
           control={form.control}
           label="Annual Maintenance Rate (%)"
-          min={0}
-          max={10}
-          step={0.1}
-          unit="%"
-          tooltip="Percentage of Group A construction cost spent annually on preventive and routine maintenance."
+          decimalScale={4}
+          allowNegative={false}
+          hint="Enter 0.4 for 0.4% of Group A per year."
         />
       </div>
     </GlassCard>
@@ -1271,6 +1067,7 @@ function ServiceComponentsSection({
   onServiceComponentUpdate,
   onServiceComponentDelete,
   onServiceComponentAdd,
+  saving,
 }: {
   serviceComponents: ServiceComponent[];
   onServiceComponentUpdate: (
@@ -1279,8 +1076,10 @@ function ServiceComponentsSection({
     value: number | string
   ) => void;
   onServiceComponentDelete: (componentId: string) => void;
-  onServiceComponentAdd: () => void;
+  onServiceComponentAdd: (index: number) => void;
+  saving: boolean;
 }) {
+  const [newIndex, setNewIndex] = useState(0);
   return (
     <GlassCard>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -1292,20 +1091,24 @@ function ServiceComponentsSection({
             <InfoTooltip content="Service lives and annual rates come from the CRAVEzero EN 15459 catalogue. Enter the initial purchase in the construction breakdown as well. This register supplies future costs and residual credits." />
           </div>
           <p className="text-xs text-muted-foreground">
-            List technical systems (heat pumps, boilers, ventilation, PV panels,
-            inverters) to model their annual maintenance and periodic
-            replacements over the reference period.
+            Enter the initial purchase once in the construction breakdown above.
+            This register uses the same cost only for maintenance, replacements
+            and residual credit. Select a reference component before adding a row.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onServiceComponentAdd}
-        >
-          <Plus className="mr-1.5 size-3.5" />
-          Add Component
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <EN15459Combobox value={newIndex} onChange={setNewIndex} />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!newIndex || saving}
+            onClick={() => { onServiceComponentAdd(newIndex); setNewIndex(0); }}
+          >
+            <Plus className="mr-1.5 size-3.5" />
+            Add Component
+          </Button>
+        </div>
       </div>
 
       {serviceComponents.length > 0 ? (
@@ -1328,10 +1131,11 @@ function ServiceComponentsSection({
                 <TableRow key={comp.id}>
                   <TableCell>
                     <Input
-                      defaultValue={comp.name}
+                      value={comp.name}
+                      aria-label="Component label"
                       placeholder="e.g. PV panels, Heat pump..."
                       className="h-8 text-sm"
-                      onBlur={(e) =>
+                      onChange={(e) =>
                         onServiceComponentUpdate(comp.id, "name", e.target.value)
                       }
                     />
@@ -1339,15 +1143,15 @@ function ServiceComponentsSection({
                   <TableCell>
                     <NumericFormat
                       value={comp.constructionCost}
-                      onValueChange={(v) =>
-                        onServiceComponentUpdate(
-                          comp.id,
-                          "constructionCost",
-                          v.floatValue ?? 0
-                        )
-                      }
+                      aria-label={comp.name + " initial cost in EUR"}
+                      allowNegative={false}
+                      onValueChange={(v, { source }) => {
+                        if (source === "event") onServiceComponentUpdate(
+                          comp.id, "constructionCost", v.floatValue ?? 0
+                        );
+                      }}
                       thousandSeparator=","
-                      decimalScale={0}
+                      decimalScale={2}
                       customInput={Input}
                       className="h-8 text-right text-sm tabular-nums"
                     />
@@ -1383,7 +1187,7 @@ function ServiceComponentsSection({
         </div>
       ) : (
         <div className="rounded-xl border border-dashed bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-          No EN 15459 service components configured. Click{" "}
+          Select a reference component and click{" "}
           <strong>Add Component</strong> to model HVAC/RES maintenance and
           replacement cycles.
         </div>
@@ -1397,35 +1201,16 @@ function ServiceComponentsSection({
 function NonConstructionSection({
   variant,
   variantId,
-  projectId,
 }: {
   variant: {
     wlcInput: Record<string, unknown> | null;
   };
   variantId: string;
-  projectId: string;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertWLC = useMutation(
-    trpc.variant.upsertWLCInput.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertWLCInput.mutationOptions({ onSuccess: invalidate })
   );
   const w = variant.wlcInput;
   const n = (key: string) => (w?.[key] as number | null | undefined) ?? null;
@@ -1450,8 +1235,6 @@ function NonConstructionSection({
     defaultValues: {
       landCostMode: persistedMode,
       landArea: n("landArea"),
-      buildingIndex: n("buildingIndex"),
-      floorHeight: n("floorHeight"),
       landPrice: n("landPrice"),
       landCostTotal: n("landCostTotal"),
       enablingCost1: n("enablingCost1"),
@@ -1484,7 +1267,7 @@ function NonConstructionSection({
 
   const setLandCostMode = (mode: WLCInputValues["landCostMode"]) => {
     if (mode === "TOTAL_COST" && !form.getValues("landCostTotal")) {
-      form.setValue("landCostTotal", computedUnitPriceTotal, {
+      form.setValue("landCostTotal", Math.round(computedUnitPriceTotal * 100) / 100, {
         shouldDirty: true,
         shouldTouch: true,
       });
@@ -1503,8 +1286,7 @@ function NonConstructionSection({
             WLC — Land & Non-Construction Costs
           </h2>
           <p className="text-xs text-muted-foreground">
-            Process 1 costs under ISO 15686-5 (included in Whole-Life Cost WLC,
-            excluded from Life-Cycle Cost LCC).
+            Enter one-time amounts in base-year euros. These costs enter WLC only.
           </p>
         </div>
 
@@ -1514,6 +1296,7 @@ function NonConstructionSection({
               <button
                 key={mode}
                 type="button"
+                aria-pressed={landCostMode === mode}
                 onClick={() => setLandCostMode(mode)}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition-colors",
@@ -1548,22 +1331,9 @@ function NonConstructionSection({
               control={form.control}
               label="Total Land Cost (€)"
             />
-            <NumberInput
-              name="landArea"
-              control={form.control}
-              label="Plot / Land Area (Optional)"
-              suffix={` ${UNITS.m2}`}
-            />
-            <NumberInput
-              name="buildingIndex"
-              control={form.control}
-              label="Building Index (Optional)"
-              decimalScale={3}
-              suffix=" m³/m²"
-            />
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             <NumberInput
               name="landArea"
               control={form.control}
@@ -1575,18 +1345,12 @@ function NonConstructionSection({
               control={form.control}
               label={`Land Unit Price (${UNITS.EUR_m2})`}
             />
-            <NumberInput
-              name="buildingIndex"
-              control={form.control}
-              label="Building Index"
-              decimalScale={3}
-            />
             <div className="flex flex-col justify-end rounded-lg border bg-muted/25 px-3 py-2">
               <span className="text-xs text-muted-foreground">
                 Computed Land Cost
               </span>
               <span className="text-sm font-bold tabular-nums">
-                €{formatCurrency(activeLandTotal)}
+                €{formatEuros(activeLandTotal)}
               </span>
             </div>
           </div>
@@ -1646,35 +1410,16 @@ function NonConstructionSection({
 function DesignCostsSection({
   variant,
   variantId,
-  projectId,
 }: {
   variant: {
     designCosts: Array<Record<string, unknown>>;
   };
   variantId: string;
-  projectId: string;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertDesignCosts = useMutation(
-    trpc.variant.upsertDesignCosts.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertDesignCosts.mutationOptions({ onSuccess: invalidate })
   );
 
   const defaultCosts =
@@ -1762,11 +1507,11 @@ function DesignCostsSection({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">
-            WLC — Building Design & Site Management Costs
+            Building design and site management costs
           </h2>
           <p className="text-xs text-muted-foreground">
-            Professional fees (Preliminary, Definitive, Executive design) and
-            building site management costs.
+            Professional fees and site management are separate parts of the
+            initial investment in both LCC and WLC.
           </p>
         </div>
 
@@ -1774,11 +1519,11 @@ function DesignCostsSection({
           <div className="text-xs text-muted-foreground">
             Design Total:{" "}
             <strong className="text-foreground tabular-nums">
-              €{formatCurrency(totals.design)}
+              €{formatEuros(totals.design)}
             </strong>{" "}
             · Site Mgmt:{" "}
             <strong className="text-foreground tabular-nums">
-              €{formatCurrency(totals.site)}
+              €{formatEuros(totals.site)}
             </strong>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={addRow}>
@@ -1821,6 +1566,7 @@ function DesignCostsSection({
                   <Input
                     {...form.register(`costs.${i}.description`)}
                     className="h-8 text-sm"
+                    aria-label={"Description, fee line " + (i + 1)}
                     placeholder="e.g. Architects, Energy design..."
                   />
                 </TableCell>
@@ -1833,9 +1579,13 @@ function DesignCostsSection({
                         {...rest}
                         getInputRef={ref}
                         value={value as number}
-                        onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
+                        onValueChange={(vals, { source }) => {
+                          if (source === "event") onChange(vals.floatValue ?? 0);
+                        }}
+                        allowNegative={false}
+                        aria-label={"Preliminary cost, fee line " + (i + 1)}
                         thousandSeparator=","
-                        decimalScale={0}
+                        decimalScale={2}
                         customInput={Input}
                         className="h-8 text-right text-sm tabular-nums"
                       />
@@ -1851,9 +1601,13 @@ function DesignCostsSection({
                         {...rest}
                         getInputRef={ref}
                         value={value as number}
-                        onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
+                        onValueChange={(vals, { source }) => {
+                          if (source === "event") onChange(vals.floatValue ?? 0);
+                        }}
+                        allowNegative={false}
+                        aria-label={"Definitive cost, fee line " + (i + 1)}
                         thousandSeparator=","
-                        decimalScale={0}
+                        decimalScale={2}
                         customInput={Input}
                         className="h-8 text-right text-sm tabular-nums"
                       />
@@ -1869,9 +1623,13 @@ function DesignCostsSection({
                         {...rest}
                         getInputRef={ref}
                         value={value as number}
-                        onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
+                        onValueChange={(vals, { source }) => {
+                          if (source === "event") onChange(vals.floatValue ?? 0);
+                        }}
+                        allowNegative={false}
+                        aria-label={"Executive cost, fee line " + (i + 1)}
                         thousandSeparator=","
-                        decimalScale={0}
+                        decimalScale={2}
                         customInput={Input}
                         className="h-8 text-right text-sm tabular-nums"
                       />
@@ -1887,9 +1645,13 @@ function DesignCostsSection({
                         {...rest}
                         getInputRef={ref}
                         value={value as number}
-                        onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
+                        onValueChange={(vals, { source }) => {
+                          if (source === "event") onChange(vals.floatValue ?? 0);
+                        }}
+                        allowNegative={false}
+                        aria-label={"Site management cost, fee line " + (i + 1)}
                         thousandSeparator=","
-                        decimalScale={0}
+                        decimalScale={2}
                         customInput={Input}
                         className="h-8 text-right text-sm tabular-nums"
                       />
@@ -1903,6 +1665,7 @@ function DesignCostsSection({
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      aria-label={"Remove fee line " + (i + 1)}
                       onClick={() => remove(i)}
                     >
                       <Trash2 className="size-3.5" />

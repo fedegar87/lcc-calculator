@@ -33,7 +33,10 @@ export function CurrencyInput<T extends FieldValues>({
               getInputRef={ref}
               id={name}
               value={isEmpty ? "" : (value as number)}
-              onValueChange={(vals) => onChange(vals.floatValue ?? null)}
+              onValueChange={(vals, { source }) => {
+                if (source === "event") onChange(vals.floatValue ?? null);
+              }}
+              allowNegative={false}
               thousandSeparator=","
               decimalScale={2}
               fixedDecimalScale={!isEmpty}

@@ -49,38 +49,12 @@ interface WizardStepsProps {
   readiness?: ProjectReadiness | null;
 }
 
-function isTabPopulated(
-  readiness: ProjectReadiness | null | undefined,
-  tabId: "info" | "energy" | "construction" | "results",
-): boolean {
-  if (!readiness) return false;
-  if (tabId === "results") {
-    return readiness.previewReady;
-  }
-  if (tabId === "energy") {
-    const energySec = readiness.sections.find((s) => s.id === "energy");
-    const wlcSec = readiness.sections.find((s) => s.id === "wlc");
-    return Boolean(
-      (energySec?.requiredFilled ?? 0) > 0 && (wlcSec?.requiredFilled ?? 0) >= 2,
-    );
-  }
-  const sec = readiness.sections.find((s) => s.id === tabId);
-  return Boolean(sec && sec.requiredFilled >= sec.requiredTotal && sec.requiredTotal > 0);
-}
-
 export function WizardSteps({
   projectId,
   currentStep,
   activeVariantId,
   readiness,
 }: WizardStepsProps) {
-  const normalizedStep =
-    currentStep === "wlc"
-      ? "construction"
-      : currentStep === "overview"
-        ? "info"
-        : currentStep;
-
   return (
     <nav
       aria-label="Workbook sheets"
@@ -88,8 +62,8 @@ export function WizardSteps({
     >
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
         {WORKBOOK_TABS.map((tab) => {
-          const isCurrent = tab.id === normalizedStep;
-          const isComplete = isTabPopulated(readiness, tab.id);
+          const isCurrent = tab.id === currentStep;
+          const isComplete = readiness?.[tab.id];
           const TabIcon = tab.icon;
           const href = activeVariantId
             ? `/projects/${projectId}/${tab.id}?v=${encodeURIComponent(activeVariantId)}`
@@ -99,6 +73,7 @@ export function WizardSteps({
             <Link
               key={tab.id}
               href={href}
+              aria-label={tab.label + (isComplete ? ", completed" : "")}
               aria-current={isCurrent ? "page" : undefined}
               className={cn(
                 "group relative flex items-center gap-2.5 rounded-t-lg border border-b-0 px-3.5 py-2.5 transition-all",

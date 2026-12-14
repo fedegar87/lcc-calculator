@@ -5,15 +5,17 @@ import Link from "next/link";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { computeRealInterestRate } from "@/engine/discount";
+import { useInvalidateVariant } from "./shared/use-invalidate-variant";
+import { demandIssue, formatEuros, percentageInput, yearOnePrice } from "./shared/financial-drafts";
 import { useTRPC } from "@/server/trpc/client";
 import { useAutosave } from "@/hooks/use-autosave";
 import { GlassCard } from "@/components/shared/glass-card";
-import { SliderInput } from "@/components/shared/slider-input";
+import { NumberInput } from "./shared/number-input";
 import { PercentInput } from "@/components/forms/shared/percent-input";
 import { InfoTooltip } from "@/components/shared/info-tooltip";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -43,7 +45,6 @@ const boundarySchema = z.object({
   referencePeriod: z.number().int().min(1).max(100),
   interestRate: z.number().min(-0.1).max(0.5),
   inflationRate: z.number().min(-0.1).max(0.5),
-  stakeholderRole: z.number().int().optional().nullable(),
 });
 
 type BoundaryValues = z.infer<typeof boundarySchema>;
@@ -51,8 +52,8 @@ type BoundaryValues = z.infer<typeof boundarySchema>;
 const energyPriceRowSchema = z.object({
   index: z.number().int(),
   name: z.string(),
-  pricePerKwh: z.number(),
-  annualIncrease: z.number(),
+  pricePerKwh: z.number().nonnegative(),
+  annualIncrease: z.number().min(-1).max(1),
 });
 
 const energyPricesSchema = z.object({
@@ -61,20 +62,10 @@ const energyPricesSchema = z.object({
 
 type EnergyPricesValues = z.infer<typeof energyPricesSchema>;
 
-const STAKEHOLDER_ROLE_OPTIONS = [
-  { value: "1", label: "Owner / Investor" },
-  { value: "2", label: "Tenant / Occupant" },
-  { value: "3", label: "Third Party / ESCO" },
-] as const;
-
 const legacyDefaults = getMethodDefaults("CRAVEZERO_LEGACY");
 
 function formatPercent(value: number) {
-  return `${(value * 100).toFixed(2)}%`;
-}
-
-function computeRealRate(nominalRate: number, inflationRate: number) {
-  return (1 + nominalRate) / (1 + inflationRate) - 1;
+  return `${(Math.round(value * 10000) / 100).toFixed(2)}%`;
 }
 
 // -- Energy Demand Schema --
@@ -174,7 +165,7 @@ function getExistingInput(
 
 export function EnergyForm({ variantId }: EnergyFormProps) {
   const trpc = useTRPC();
-
+  const [draftPrices, setDraftPrices] = useState<EnergyPricesValues["prices"]>();
   const { data: variant, isPending: variantPending } = useQuery(
     trpc.variant.getById.queryOptions({ variantId })
   );
@@ -193,7 +184,7 @@ export function EnergyForm({ variantId }: EnergyFormProps) {
     );
   }
 
-  if (!variant || !energySources) return null;
+  if (!variant || !energySources) return <p role="alert">Could not load energy data. Reload the page to try again.</p>;
 
   const projectId = variant.projectId;
   const treatedFloorArea = variant.geometry?.treatedFloorArea ?? 0;
@@ -204,14 +195,13 @@ export function EnergyForm({ variantId }: EnergyFormProps) {
       <BoundaryConditionSection
         variant={variant}
         variantId={variantId}
-        projectId={projectId}
       />
 
       {/* 2. Energy Demand & PV Production */}
       <EnergyConsumptionSection
         variant={variant}
         variantId={variantId}
-        projectId={projectId}
+        draftPrices={draftPrices}
         energySources={energySources}
         treatedFloorArea={treatedFloorArea}
       />
@@ -220,7 +210,7 @@ export function EnergyForm({ variantId }: EnergyFormProps) {
       <EnergyPricesSection
         variant={variant}
         variantId={variantId}
-        projectId={projectId}
+        onPriceChange={setDraftPrices}
         energySources={energySources}
       />
 
@@ -257,35 +247,16 @@ export function EnergyForm({ variantId }: EnergyFormProps) {
 function BoundaryConditionSection({
   variant,
   variantId,
-  projectId,
 }: {
   variant: {
     boundaryCondition: Record<string, unknown> | null;
   };
   variantId: string;
-  projectId: string;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertBC = useMutation(
-    trpc.variant.upsertBoundaryCondition.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertBoundaryCondition.mutationOptions({ onSuccess: invalidate })
   );
   const bc = variant.boundaryCondition;
 
@@ -298,18 +269,19 @@ function BoundaryConditionSection({
       interestRate: (bc?.interestRate as number) ?? legacyDefaults.interestRate,
       inflationRate:
         (bc?.inflationRate as number) ?? legacyDefaults.inflationRate,
-      stakeholderRole: (bc?.stakeholderRole as number) ?? 1,
     },
   });
 
   const onSave = useCallback(
     async (values: BoundaryValues) => {
+      if (!boundarySchema.safeParse(values).success) {
+        throw new Error("Enter a period of 1–100 whole years and both rates between −10% and 50%.");
+      }
       await upsertBC.mutateAsync({
         variantId,
         referencePeriod: values.referencePeriod,
         interestRate: values.interestRate,
         inflationRate: values.inflationRate,
-        stakeholderRole: values.stakeholderRole ?? undefined,
       });
     },
     [variantId, upsertBC]
@@ -320,7 +292,7 @@ function BoundaryConditionSection({
   const interestRate = form.watch("interestRate");
   const inflationRate = form.watch("inflationRate");
   const derivedRealRate = useMemo(
-    () => computeRealRate(interestRate ?? 0, inflationRate ?? 0),
+    () => computeRealInterestRate(interestRate ?? 0, inflationRate ?? 0),
     [inflationRate, interestRate]
   );
 
@@ -341,67 +313,34 @@ function BoundaryConditionSection({
             Real Discount Rate (RR):
           </span>
           <span className="text-sm font-bold tabular-nums text-foreground">
-            {formatPercent(derivedRealRate)}
+            {boundarySchema.safeParse(form.getValues()).success ? formatPercent(derivedRealRate) : "—"}
           </span>
           <InfoTooltip content="Automatically calculated from Nominal Interest Rate and Inflation Rate: RR = (1 + Rint) / (1 + Ri) - 1." />
         </div>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <SliderInput
-            name="referencePeriod"
-            control={form.control}
-            label="Reference Period (Years) *"
-            min={1}
-            max={100}
-            step={1}
-            unit="years"
-            tooltip="ISO 15686-5 study horizon (typically 30–50 years; 40 years in CRAVEzero case studies)."
-          />
-        </div>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <NumberInput
+          name="referencePeriod"
+          control={form.control}
+          label="Reference Period (Years) *"
+          decimalScale={0}
+          hint="Enter 1–100 whole years. Use the same period for comparable scenarios."
+        />
 
         <PercentInput
           name="interestRate"
           control={form.control}
           label="Nominal Interest Rate (Rint) *"
-          hint="e.g. 1.51% in Solallén"
+          hint="Enter 1.51 for 1.51%. Range −10% to 50%."
         />
 
         <PercentInput
           name="inflationRate"
           control={form.control}
           label="Inflation Rate (Ri) *"
-          hint="e.g. 0.56% in Solallén"
+          hint="Enter 0.56 for 0.56%. Range −10% to 50%."
         />
-
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5">
-            <Label>Viewing Perspective</Label>
-            <InfoTooltip content="Stakeholder perspective for the study (Owner, Tenant, or Third Party)." />
-          </div>
-          <Controller
-            name="stakeholderRole"
-            control={form.control}
-            render={({ field: { value, onChange } }) => (
-              <Select
-                value={value != null ? String(value) : "1"}
-                onValueChange={(v) => onChange(v ? Number(v) : 1)}
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="Select perspective..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {STAKEHOLDER_ROLE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </div>
       </div>
     </GlassCard>
   );
@@ -412,7 +351,7 @@ function BoundaryConditionSection({
 function EnergyConsumptionSection({
   variant,
   variantId,
-  projectId,
+  draftPrices,
   energySources,
   treatedFloorArea,
 }: {
@@ -426,31 +365,14 @@ function EnergyConsumptionSection({
     }>;
   };
   variantId: string;
-  projectId: string;
+  draftPrices?: EnergyPricesValues["prices"];
   energySources: Array<{ index: number; name: string; category: string }>;
   treatedFloorArea: number;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertEnergy = useMutation(
-    trpc.variant.upsertEnergyInputs.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertEnergyInputs.mutationOptions({ onSuccess: invalidate })
   );
 
   const ei = variant.energyInputs;
@@ -458,13 +380,13 @@ function EnergyConsumptionSection({
   const selectableSources = energySources.filter((source) => source.index !== 1);
 
   const existingPrices = useMemo(() => {
-    const raw = (variant.boundaryCondition?.energyPrices ?? []) as Array<{
+    const raw = (draftPrices ?? variant.boundaryCondition?.energyPrices ?? []) as Array<{
       index: number;
       pricePerKwh: number;
       annualIncrease: number;
     }>;
     return new Map(raw.map((p) => [p.index, p]));
-  }, [variant.boundaryCondition?.energyPrices]);
+  }, [draftPrices, variant.boundaryCondition?.energyPrices]);
 
   const defaultRow = (endUse: string) => {
     const existing = getExistingInput(ei, endUse);
@@ -569,6 +491,14 @@ function EnergyConsumptionSection({
 
   const values = form.watch();
 
+  function systemLabel(field: string) {
+    const key = field.split(".")[0];
+    const label = Object.entries(ROW_FIELD_MAP).find(([, row]) =>
+      key === row.sys1 || key === row.sys2
+    )?.[0];
+    return (label ?? key) + (key.endsWith("2") ? " second system" : "");
+  }
+
   const renderSourceSelect = (
     name: `${SystemFieldName}.energySourceIndex`,
     placeholder: string
@@ -578,10 +508,14 @@ function EnergyConsumptionSection({
       control={form.control}
       render={({ field }) => (
         <Select
+          items={[
+            { value: "1", label: "None / Not used" },
+            ...selectableSources.map(source => ({ value: String(source.index), label: source.name })),
+          ]}
           value={String(field.value)}
           onValueChange={(value) => field.onChange(parseInt(value ?? "1", 10))}
         >
-          <SelectTrigger className="h-9 w-full text-sm">
+          <SelectTrigger aria-label={systemLabel(name) + " energy source"} className="h-9 w-full text-sm">
             <SelectValue placeholder={placeholder} />
           </SelectTrigger>
           <SelectContent>
@@ -609,8 +543,12 @@ function EnergyConsumptionSection({
           {...rest}
           getInputRef={ref}
           value={value as number}
-          onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
-          decimalScale={2}
+          onValueChange={(vals, { source }) => {
+            if (source === "event") onChange(vals.floatValue ?? 0);
+          }}
+          allowNegative={false}
+          aria-label={systemLabel(name) + " demand in kWh/m² per year"}
+          decimalScale={4}
           thousandSeparator=","
           customInput={Input}
           placeholder={placeholder}
@@ -625,10 +563,20 @@ function EnergyConsumptionSection({
       ? (values.pvProductionKwh ?? 0)
       : (values.pvSpecificProduction ?? 0) * treatedFloorArea;
   function firstYearPrice(index: number) {
-    const source = existingPrices.get(index);
-    return source ? source.pricePerKwh * (1 + source.annualIncrease) : 0;
+    return yearOnePrice(existingPrices.get(index));
   }
   const pvPrice = firstYearPrice(13);
+  const missingPvTariff = pvTotalKwh > 0 && !(Number(existingPrices.get(13)?.pricePerKwh) > 0);
+
+  function switchPvMode(mode: "total" | "specific") {
+    if (values.pvProductionMode === mode || treatedFloorArea <= 0) return;
+    if (mode === "total") {
+      form.setValue("pvProductionKwh", Math.round(pvTotalKwh * 100) / 100);
+    } else {
+      form.setValue("pvSpecificProduction", Math.round(pvTotalKwh / treatedFloorArea * 10000) / 10000);
+    }
+    form.setValue("pvProductionMode", mode);
+  }
 
   return (
     <GlassCard>
@@ -660,6 +608,7 @@ function EnergyConsumptionSection({
           type="button"
           variant="outline"
           size="sm"
+          aria-expanded={showSecondSystem}
           onClick={() => setShowSecondSystem((v) => !v)}
         >
           <Plus className="mr-1.5 size-3.5" />
@@ -710,6 +659,12 @@ function EnergyConsumptionSection({
               const price1 = firstYearPrice(sys1Val.energySourceIndex);
               const price2 = sys2Val ? firstYearPrice(sys2Val.energySourceIndex) : 0;
               const annualCost = kwh1 * price1 + kwh2 * price2;
+              const issue = demandIssue(
+                sys1Val, treatedFloorArea, existingPrices.get(sys1Val.energySourceIndex)?.pricePerKwh,
+              );
+              const secondIssue = sys2Val && demandIssue(
+                sys2Val, treatedFloorArea, existingPrices.get(sys2Val.energySourceIndex)?.pricePerKwh,
+              );
 
               return (
                 <TableRow key={row.label}>
@@ -733,14 +688,15 @@ function EnergyConsumptionSection({
                   </TableCell>
                   <TableCell className="text-right text-sm tabular-nums text-muted-foreground">
                     {(kwh1 + kwh2).toLocaleString("en-US", {
-                      maximumFractionDigits: 0,
+                      maximumFractionDigits: 2,
                     })}
                   </TableCell>
                   <TableCell className="text-right text-sm font-medium tabular-nums">
-                    €
-                    {annualCost.toLocaleString("en-US", {
-                      maximumFractionDigits: 0,
-                    })}
+                    {issue || secondIssue ? (
+                      <span className="text-xs text-destructive">
+                        {issue || ("2nd system · " + secondIssue)}
+                      </span>
+                    ) : "€" + formatEuros(annualCost)}
                   </TableCell>
                   {showSecondSystem && (
                     <>
@@ -794,7 +750,9 @@ function EnergyConsumptionSection({
             <div className="inline-flex rounded-lg border bg-background p-0.5 text-xs">
               <button
                 type="button"
-                onClick={() => form.setValue("pvProductionMode", "total")}
+                aria-pressed={values.pvProductionMode === "total"}
+                disabled={treatedFloorArea <= 0}
+                onClick={() => switchPvMode("total")}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                   values.pvProductionMode === "total"
                     ? "bg-primary text-primary-foreground"
@@ -805,7 +763,9 @@ function EnergyConsumptionSection({
               </button>
               <button
                 type="button"
-                onClick={() => form.setValue("pvProductionMode", "specific")}
+                aria-pressed={values.pvProductionMode === "specific"}
+                disabled={treatedFloorArea <= 0}
+                onClick={() => switchPvMode("specific")}
                 className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
                   values.pvProductionMode === "specific"
                     ? "bg-primary text-primary-foreground"
@@ -826,7 +786,11 @@ function EnergyConsumptionSection({
                       {...rest}
                       getInputRef={ref}
                       value={value as number}
-                      onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
+                      onValueChange={(vals, { source }) => {
+                        if (source === "event") onChange(vals.floatValue ?? 0);
+                      }}
+                      allowNegative={false}
+                      aria-label={"Annual PV production in kWh"}
                       decimalScale={2}
                       thousandSeparator=","
                       suffix={` ${UNITS.kWh_y}`}
@@ -846,8 +810,12 @@ function EnergyConsumptionSection({
                       {...rest}
                       getInputRef={ref}
                       value={value as number}
-                      onValueChange={(vals) => onChange(vals.floatValue ?? 0)}
-                      decimalScale={2}
+                      onValueChange={(vals, { source }) => {
+                        if (source === "event") onChange(vals.floatValue ?? 0);
+                      }}
+                      allowNegative={false}
+                      aria-label={"Specific PV production in kWh/m² per year"}
+                      decimalScale={4}
                       thousandSeparator=","
                       suffix={` ${UNITS.kWh_m2_y}`}
                       customInput={Input}
@@ -863,7 +831,7 @@ function EnergyConsumptionSection({
                 Annual output:{" "}
                 <strong className="text-foreground tabular-nums">
                   {pvTotalKwh.toLocaleString("en-US", {
-                    maximumFractionDigits: 0,
+                    maximumFractionDigits: 2,
                   })}{" "}
                   {UNITS.kWh_y}
                 </strong>
@@ -871,11 +839,9 @@ function EnergyConsumptionSection({
               <div>
                 Year 1 offset:{" "}
                 <strong className="text-emerald-600 dark:text-emerald-400 tabular-nums">
-                  €
-                  {(pvTotalKwh * pvPrice).toLocaleString("en-US", {
-                    maximumFractionDigits: 0,
-                  })}
-                  /y
+                  {missingPvTariff
+                    ? <span className="text-destructive">Enter the source 13 tariff below</span>
+                    : "€" + formatEuros(pvTotalKwh * pvPrice) + "/y"}
                 </strong>
               </div>
             </div>
@@ -891,7 +857,7 @@ function EnergyConsumptionSection({
 function EnergyPricesSection({
   variant,
   variantId,
-  projectId,
+  onPriceChange,
   energySources,
 }: {
   variant: {
@@ -904,30 +870,13 @@ function EnergyPricesSection({
     }>;
   };
   variantId: string;
-  projectId: string;
+  onPriceChange: (prices: EnergyPricesValues["prices"]) => void;
   energySources: Array<{ index: number; name: string; category: string }>;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertBC = useMutation(
-    trpc.variant.upsertBoundaryCondition.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertBoundaryCondition.mutationOptions({ onSuccess: invalidate })
   );
   const [showAllSources, setShowAllSources] = useState(false);
 
@@ -987,6 +936,10 @@ function EnergyPricesSection({
 
   const onSave = useCallback(
     async (values: EnergyPricesValues) => {
+      const invalid = values.prices.find(price => !energyPriceRowSchema.safeParse(price).success);
+      if (invalid) {
+        throw new Error(invalid.name + " requires a non-negative tariff and a real price change between −100% and 100%.");
+      }
       await upsertBC.mutateAsync({
         variantId,
         energyPrices: values.prices,
@@ -1013,6 +966,7 @@ function EnergyPricesSection({
             type="button"
             variant="outline"
             size="sm"
+            aria-expanded={showAllSources}
             onClick={() => setShowAllSources((current) => !current)}
           >
             {showAllSources
@@ -1048,7 +1002,7 @@ function EnergyPricesSection({
                 <TableRow key={row.index}>
                   <TableCell className="font-medium text-sm">
                     <div className="flex items-center gap-2">
-                      <span>{row.name}</span>
+                      <span>{row.index}. {row.name}</span>
                       {isUsedInDemand && (
                         <Badge variant="secondary" className="text-[10px]">
                           Active
@@ -1065,10 +1019,14 @@ function EnergyPricesSection({
                           {...field}
                           getInputRef={ref}
                           value={value as number}
-                          onValueChange={(vals) =>
-                            onChange(vals.floatValue ?? 0)
-                          }
-                          decimalScale={4}
+                          onValueChange={(vals, { source }) => {
+                            if (source !== "event") return;
+                            onChange(vals.floatValue ?? 0);
+                            onPriceChange(form.getValues("prices").map(price => ({ ...price })));
+                          }}
+                          allowNegative={false}
+                          aria-label={row.name + " price in EUR per kWh"}
+                          decimalScale={6}
                           fixedDecimalScale
                           thousandSeparator=","
                           customInput={Input}
@@ -1086,11 +1044,13 @@ function EnergyPricesSection({
                           {...field}
                           getInputRef={ref}
                           value={typeof value === "number" ? value * 100 : 0}
-                          onValueChange={(vals) => {
-                            const v = vals.floatValue;
-                            onChange(v != null ? v / 100 : 0);
+                          onValueChange={(vals, { source }) => {
+                            if (source !== "event") return;
+                            onChange(percentageInput(vals.floatValue) ?? 0);
+                            onPriceChange(form.getValues("prices").map(price => ({ ...price })));
                           }}
-                          decimalScale={2}
+                          aria-label={row.name + " annual real price change in percent"}
+                          decimalScale={4}
                           suffix=" %"
                           customInput={Input}
                           className="h-8 w-32 text-right tabular-nums"

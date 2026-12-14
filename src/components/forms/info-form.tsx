@@ -7,6 +7,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@/server/trpc/client";
+import { useInvalidateVariant } from "./shared/use-invalidate-variant";
 import { useAutosave } from "@/hooks/use-autosave";
 import { GlassCard } from "@/components/shared/glass-card";
 import { CurrencyInput } from "@/components/forms/shared/currency-input";
@@ -50,59 +51,57 @@ const BUILDING_USE_ENUM = [
 // -- Schemas --
 
 const metadataSchema = z.object({
-  name: z.string().min(1, "Project name is required").max(200),
+  name: z.string().trim().min(1, "Project name is required").max(200),
   country: z.string().optional(),
   region: z.string().optional(),
   city: z.string().optional(),
   location: z.string().optional(),
   author: z.string().optional(),
   buildingUse: z.enum(BUILDING_USE_ENUM),
-  constructionYear: z.string().optional(),
+  constructionYear: z.string().regex(/^(?:[1-9]\d{0,3})?$/, "Enter a year from 1 to 9999.").optional(),
 });
 
 type MetadataValues = z.infer<typeof metadataSchema>;
 
 const geometrySchema = z.object({
-  grossFloorArea: z.number().nullable().optional(),
-  netFloorArea: z.number().nullable().optional(),
-  treatedFloorArea: z.number().nullable().optional(),
-  windowArea: z.number().nullable().optional(),
-  balconiesArea: z.number().nullable().optional(),
-  otherSurfacesArea: z.number().nullable().optional(),
-  unheatedGFA: z.number().nullable().optional(),
-  unheatedNFA: z.number().nullable().optional(),
-  grossVolume: z.number().nullable().optional(),
-  netVolume: z.number().nullable().optional(),
-  unheatedGrossVol: z.number().nullable().optional(),
-  unheatedNetVol: z.number().nullable().optional(),
-  totalThermalEnvelope: z.number().nullable().optional(),
-  avgUvalueOpaque: z.number().nullable().optional(),
-  avgUvalueGlazing: z.number().nullable().optional(),
-  avgHeatRecovery: z.number().nullable().optional(),
-  airTightness: z.number().nullable().optional(),
-  pvInstalledCapacity: z.number().nullable().optional(),
-  manualDesignConstructionCost: z.number().nullable().optional(),
+  grossFloorArea: z.number().nonnegative().nullable().optional(),
+  netFloorArea: z.number().nonnegative().nullable().optional(),
+  treatedFloorArea: z.number().nonnegative().nullable().optional(),
+  windowArea: z.number().nonnegative().nullable().optional(),
+  balconiesArea: z.number().nonnegative().nullable().optional(),
+  otherSurfacesArea: z.number().nonnegative().nullable().optional(),
+  unheatedGFA: z.number().nonnegative().nullable().optional(),
+  unheatedNFA: z.number().nonnegative().nullable().optional(),
+  grossVolume: z.number().nonnegative().nullable().optional(),
+  netVolume: z.number().nonnegative().nullable().optional(),
+  unheatedGrossVol: z.number().nonnegative().nullable().optional(),
+  unheatedNetVol: z.number().nonnegative().nullable().optional(),
+  totalThermalEnvelope: z.number().nonnegative().nullable().optional(),
+  avgUvalueOpaque: z.number().nonnegative().nullable().optional(),
+  avgUvalueGlazing: z.number().nonnegative().nullable().optional(),
+  avgHeatRecovery: z.number().nonnegative().nullable().optional(),
+  airTightness: z.number().nonnegative().nullable().optional(),
+  pvInstalledCapacity: z.number().nonnegative().nullable().optional(),
 });
 
 type GeometryValues = z.infer<typeof geometrySchema>;
 
 const incomeSchema = z.object({
-  rent1MonthlyPerM2: z.number().nullable().optional(),
-  rent1Area: z.number().nullable().optional(),
-  rent1Taxes: z.number().nullable().optional(),
-  rent2MonthlyPerM2: z.number().nullable().optional(),
-  rent2Area: z.number().nullable().optional(),
-  rent2Taxes: z.number().nullable().optional(),
-  rent3MonthlyPerM2: z.number().nullable().optional(),
-  rent3Area: z.number().nullable().optional(),
-  rent3Taxes: z.number().nullable().optional(),
-  otherIncome1: z.number().nullable().optional(),
-  otherIncome1Taxes: z.number().nullable().optional(),
-  otherIncome2: z.number().nullable().optional(),
-  otherIncome2Taxes: z.number().nullable().optional(),
-  otherIncome3: z.number().nullable().optional(),
-  otherIncome3Taxes: z.number().nullable().optional(),
-  expectedPricePerM2: z.number().nullable().optional(),
+  rent1MonthlyPerM2: z.number().nonnegative().nullable().optional(),
+  rent1Area: z.number().nonnegative().nullable().optional(),
+  rent1Taxes: z.number().nonnegative().nullable().optional(),
+  rent2MonthlyPerM2: z.number().nonnegative().nullable().optional(),
+  rent2Area: z.number().nonnegative().nullable().optional(),
+  rent2Taxes: z.number().nonnegative().nullable().optional(),
+  rent3MonthlyPerM2: z.number().nonnegative().nullable().optional(),
+  rent3Area: z.number().nonnegative().nullable().optional(),
+  rent3Taxes: z.number().nonnegative().nullable().optional(),
+  otherIncome1: z.number().nonnegative().nullable().optional(),
+  otherIncome1Taxes: z.number().nonnegative().nullable().optional(),
+  otherIncome2: z.number().nonnegative().nullable().optional(),
+  otherIncome2Taxes: z.number().nonnegative().nullable().optional(),
+  otherIncome3: z.number().nonnegative().nullable().optional(),
+  otherIncome3Taxes: z.number().nonnegative().nullable().optional(),
 });
 
 type IncomeValues = z.infer<typeof incomeSchema>;
@@ -132,7 +131,7 @@ export function InfoForm({ projectId, variantId }: InfoFormProps) {
     );
   }
 
-  if (!project || !variant) return null;
+  if (!project || !variant) return <p role="alert">Could not load the project data. Reload the page to try again.</p>;
 
   return (
     <div className="space-y-6">
@@ -140,12 +139,10 @@ export function InfoForm({ projectId, variantId }: InfoFormProps) {
       <GeometrySection
         variant={variant}
         variantId={variantId}
-        projectId={projectId}
       />
       <IncomeSection
         variant={variant}
         variantId={variantId}
-        projectId={projectId}
       />
 
       <div className="flex items-center justify-end pt-2">
@@ -186,10 +183,11 @@ function MetadataSection({
   const queryClient = useQueryClient();
   const updateProject = useMutation(
     trpc.project.update.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: trpc.project.getById.queryKey({ projectId }) }),
+          queryClient.invalidateQueries({ queryKey: trpc.project.list.queryKey() }),
+        ]);
       },
     })
   );
@@ -213,13 +211,12 @@ function MetadataSection({
 
   const onSave = useCallback(
     async (values: MetadataValues) => {
-      const year = values.constructionYear
-        ? parseInt(values.constructionYear, 10)
-        : undefined;
+      const metadata = metadataSchema.safeParse(values);
+      if (!metadata.success) throw new Error(metadata.error.issues[0].message);
       await updateProject.mutateAsync({
         projectId,
-        ...values,
-        constructionYear: Number.isNaN(year) ? undefined : year,
+        ...metadata.data,
+        constructionYear: values.constructionYear ? Number(values.constructionYear) : null,
       });
     },
     [projectId, updateProject]
@@ -254,14 +251,14 @@ function MetadataSection({
 
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
-            <Label>Building Use / Typology *</Label>
+            <Label htmlFor="buildingUse">Building Use / Typology *</Label>
           </div>
           <Controller
             name="buildingUse"
             control={form.control}
             render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger>
+              <Select items={BUILDING_USE_OPTIONS} value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="buildingUse" aria-label="Building use or typology">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -280,7 +277,9 @@ function MetadataSection({
           <Label htmlFor="constructionYear">Construction Year</Label>
           <Input
             id="constructionYear"
-            type="number"
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
             placeholder="e.g. 2015"
             {...register("constructionYear")}
           />
@@ -310,7 +309,6 @@ function MetadataSection({
 function GeometrySection({
   variant,
   variantId,
-  projectId,
 }: {
   variant: {
     geometry: {
@@ -332,33 +330,14 @@ function GeometrySection({
       avgHeatRecovery: number | null;
       airTightness: number | null;
       pvInstalledCapacity: number | null;
-      manualDesignConstructionCost: number | null;
     } | null;
   };
   variantId: string;
-  projectId: string;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertGeometry = useMutation(
-    trpc.variant.upsertGeometry.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertGeometry.mutationOptions({ onSuccess: invalidate })
   );
   const g = variant.geometry;
 
@@ -370,8 +349,7 @@ function GeometrySection({
         g?.avgHeatRecovery ||
         g?.airTightness ||
         g?.pvInstalledCapacity ||
-        g?.windowArea ||
-        g?.manualDesignConstructionCost
+        g?.windowArea
     )
   );
 
@@ -408,7 +386,6 @@ function GeometrySection({
       avgHeatRecovery: g?.avgHeatRecovery ?? null,
       airTightness: g?.airTightness ?? null,
       pvInstalledCapacity: g?.pvInstalledCapacity ?? null,
-      manualDesignConstructionCost: g?.manualDesignConstructionCost ?? null,
     },
   });
 
@@ -450,8 +427,9 @@ function GeometrySection({
             </h2>
             <p className="text-xs text-muted-foreground">
               Enter the heated reference surfaces.{" "}
-              <strong>Treated Floor Area (TFA)</strong> is the reference area used
-              to calculate all {UNITS.EUR_m2} and {UNITS.kWh_m2_y} indicators.
+              <strong>Treated Floor Area (TFA)</strong> scales specific demand and
+              costs per square metre. Other areas, volumes and envelope data
+              document the building. Enter calculated energy demand in the next tab.
             </p>
           </div>
           {(!treatedFloorArea || treatedFloorArea === 0) &&
@@ -465,10 +443,6 @@ function GeometrySection({
                   form.setValue("treatedFloorArea", netFloorArea, {
                     shouldDirty: true,
                     shouldTouch: true,
-                  });
-                  void onSave({
-                    ...form.getValues(),
-                    treatedFloorArea: netFloorArea,
                   });
                 }}
               >
@@ -574,7 +548,7 @@ function GeometrySection({
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-medium">
-                  Energy Tool (PHPP) & Cost Verification Indicators
+                  Energy model indicators (PHPP)
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   Descriptive parameters from the energy model. Not required to
@@ -603,7 +577,7 @@ function GeometrySection({
                 control={form.control}
                 label="Avg U-value Opaque"
                 suffix={` ${UNITS.uvalue}`}
-                decimalScale={3}
+                decimalScale={4}
                 ariaLabel={`Average opaque U-value in ${UNIT_LABELS.uvalue}`}
               />
               <NumberInput
@@ -611,7 +585,7 @@ function GeometrySection({
                 control={form.control}
                 label="Avg U-value Glazing"
                 suffix={` ${UNITS.uvalue}`}
-                decimalScale={3}
+                decimalScale={4}
                 ariaLabel={`Average glazing U-value in ${UNIT_LABELS.uvalue}`}
               />
               <NumberInput
@@ -625,18 +599,13 @@ function GeometrySection({
                 control={form.control}
                 label="Air Tightness (n50)"
                 suffix=" 1/h"
-                decimalScale={2}
+                decimalScale={4}
               />
               <NumberInput
                 name="pvInstalledCapacity"
                 control={form.control}
                 label="PV Installed Capacity"
                 suffix=" kWp"
-              />
-              <CurrencyInput
-                name="manualDesignConstructionCost"
-                control={form.control}
-                label="Manual Total Cost Check"
               />
             </div>
           </div>
@@ -707,7 +676,6 @@ function GeometrySection({
 function IncomeSection({
   variant,
   variantId,
-  projectId,
 }: {
   variant: {
     incomeInput: {
@@ -726,33 +694,14 @@ function IncomeSection({
       otherIncome2Taxes: number | null;
       otherIncome3: number | null;
       otherIncome3Taxes: number | null;
-      expectedPricePerM2: number | null;
     } | null;
   };
   variantId: string;
-  projectId: string;
 }) {
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidateVariant(variantId);
   const upsertIncome = useMutation(
-    trpc.variant.upsertIncomeInput.mutationOptions({
-      onSuccess: () => {
-        queryClient.invalidateQueries({
-          queryKey: trpc.variant.getById.queryKey({ variantId }),
-        });
-        queryClient.invalidateQueries({
-          queryKey: trpc.project.getById.queryKey({ projectId }),
-        });
-        for (const formulaMode of ["excel_bugfixed", "excel_replica"] as const) {
-          queryClient.invalidateQueries({
-            queryKey: trpc.calculation.calculate.queryKey({
-              variantId,
-              formulaMode,
-            }),
-          });
-        }
-      },
-    })
+    trpc.variant.upsertIncomeInput.mutationOptions({ onSuccess: invalidate })
   );
   const inc = variant.incomeInput;
   const [showIncome, setShowIncome] = useState(
@@ -760,10 +709,12 @@ function IncomeSection({
       inc?.rent1MonthlyPerM2 ||
         inc?.rent2MonthlyPerM2 ||
         inc?.rent3MonthlyPerM2 ||
+        inc?.rent1Area || inc?.rent2Area || inc?.rent3Area ||
         inc?.otherIncome1 ||
         inc?.otherIncome2 ||
         inc?.otherIncome3 ||
-        inc?.expectedPricePerM2
+        inc?.rent1Taxes || inc?.rent2Taxes || inc?.rent3Taxes ||
+        inc?.otherIncome1Taxes || inc?.otherIncome2Taxes || inc?.otherIncome3Taxes
     )
   );
 
@@ -786,7 +737,6 @@ function IncomeSection({
       otherIncome2Taxes: inc?.otherIncome2Taxes ?? null,
       otherIncome3: inc?.otherIncome3 ?? null,
       otherIncome3Taxes: inc?.otherIncome3Taxes ?? null,
-      expectedPricePerM2: inc?.expectedPricePerM2 ?? null,
     },
   });
 
@@ -815,12 +765,10 @@ function IncomeSection({
     otherIncome2Taxes: 0,
     otherIncome3: 0,
     otherIncome3Taxes: 0,
-    expectedPricePerM2: 0,
   };
 
-  const handleDisableIncome = async () => {
+  const handleDisableIncome = () => {
     form.reset(clearValues);
-    await upsertIncome.mutateAsync({ variantId, ...clearValues });
     setShowIncome(false);
   };
 
@@ -858,8 +806,8 @@ function IncomeSection({
         <div>
           <h2 className="text-base font-semibold">Income & Revenues</h2>
           <p className="text-xs text-muted-foreground">
-            Operational revenues from rent or other sources (used for payback and
-            NPV; does not alter LCC/WLC totals).
+            Rent and other income enter the payback and net present value calculations.
+            LCC and WLC show costs before these revenues.
           </p>
         </div>
         <ConfirmAction
@@ -906,29 +854,23 @@ function IncomeSection({
 
         <div>
           <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Other Annual Income & Expected Building Price
+            Other annual income and taxes
           </h3>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <CurrencyInput
-              name="otherIncome1"
-              control={form.control}
-              label="Other Income 1 (€/y)"
-            />
-            <CurrencyInput
-              name="otherIncome1Taxes"
-              control={form.control}
-              label="Other 1 — Taxes (€/y)"
-            />
-            <CurrencyInput
-              name="otherIncome2"
-              control={form.control}
-              label="Other Income 2 (€/y)"
-            />
-            <CurrencyInput
-              name="expectedPricePerM2"
-              control={form.control}
-              label="Expected Selling Price"
-            />
+          <div className="space-y-3">
+            {([1, 2, 3] as const).map((n) => (
+              <div key={n} className="grid gap-4 sm:grid-cols-2">
+                <CurrencyInput
+                  name={`otherIncome${n}`}
+                  control={form.control}
+                  label={`Other Income ${n} (€/y)`}
+                />
+                <CurrencyInput
+                  name={`otherIncome${n}Taxes`}
+                  control={form.control}
+                  label={`Other ${n} — Taxes (€/y)`}
+                />
+              </div>
+            ))}
           </div>
         </div>
       </div>

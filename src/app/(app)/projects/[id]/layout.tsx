@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useTRPC } from "@/server/trpc/client";
-import { SaveStatusProvider, useSaveStatus } from "@/hooks/use-save-status";
+import { useSaveStatus } from "@/hooks/use-save-status";
 import { SaveStatusBadge } from "@/components/project/save-status";
 import { WizardSteps } from "@/components/project/wizard-steps";
 import { VariantTabs } from "@/components/project/variant-tabs";
@@ -22,24 +22,27 @@ function extractStep(pathname: string): ProjectStepId {
   return (segments[3] as ProjectStepId | undefined) ?? "info";
 }
 
-function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
+export default function ProjectLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const { status } = useSaveStatus();
+  const { status, queue } = useSaveStatus();
 
   const projectId = params.id;
   const trpc = useTRPC();
 
-  const { data: project, isPending } = useQuery(
+  const { data: project, isPending, refetch } = useQuery(
     trpc.project.getById.queryOptions({ projectId })
   );
 
-  const activeVariantId = searchParams.get("v") ?? project?.variants[0]?.id ?? "";
+  const requested = searchParams.get("v");
+  const activeVariantId = project?.variants.find(v =>
+    requested == null ? v.label === "BASE" : v.id === requested
+  )?.id ?? "";
   const currentStep = extractStep(pathname);
 
-  const { data: activeVariant } = useQuery({
+  const { data: activeVariant, error, refetch: retryVariant } = useQuery({
     ...trpc.variant.getById.queryOptions({ variantId: activeVariantId }),
     enabled: Boolean(activeVariantId),
   });
@@ -50,12 +53,13 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
       : null;
 
   const handleVariantChange = useCallback(
-    (variantId: string) => {
+    async (variantId: string) => {
+      if (!(await queue.flush())) return;
       const url = new URL(window.location.href);
       url.searchParams.set("v", variantId);
       router.push(url.pathname + url.search);
     },
-    [router]
+    [router, queue]
   );
 
   if (isPending) {
@@ -71,7 +75,22 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!project) return null;
+  if (!project || error) {
+    return (
+      <div role="alert" className="space-y-3">
+        <p>Could not load this project or scenario.</p>
+        <Button onClick={() => project ? void retryVariant() : void refetch()}>Retry</Button>
+      </div>
+    );
+  }
+  if (!activeVariantId) {
+    return (
+      <div role="alert">
+        This scenario is not part of this project.{" "}
+        <Link className="underline" href={`/projects/${projectId}/info`}>Open the base case</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -85,21 +104,13 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
               {project.country ? `, ${project.country}` : ""}
             </span>
           )}
-          <SaveStatusBadge status={status} />
-          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {status === "saving"
-              ? "Saving changes"
-              : status === "saved"
-                ? "Changes saved"
-                : status === "failed"
-                  ? "Saving failed"
-                  : "Idle"}
-          </div>
+          {project.canEdit && <SaveStatusBadge status={status} />}
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <VariantTabs
             projectId={projectId}
+            canEdit={project.canEdit}
             variants={project.variants}
             activeVariantId={activeVariantId}
             onVariantChange={handleVariantChange}
@@ -107,6 +118,7 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
           <Button
             variant="ghost"
             size="sm"
+            aria-label="Manual and help"
             className="text-muted-foreground"
             render={<Link href="/help" />}
           >
@@ -116,7 +128,21 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* 4 Workbook Sheet Tabs */}
+      {!project.canEdit && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+          <p className="min-w-0 flex-1">
+            {project.isSample
+              ? "Read-only example with synthetic data for illustration."
+              : "You have read-only access to this project."}
+          </p>
+          {currentStep !== "results" && (
+            <Button size="sm" render={<Link href={`/projects/${projectId}/results?v=${encodeURIComponent(activeVariantId)}`} />}>
+              View results
+            </Button>
+          )}
+          <Link className="underline" href="/projects">My projects</Link>
+        </div>
+      )}
       <WizardSteps
         projectId={projectId}
         currentStep={currentStep}
@@ -133,20 +159,12 @@ function ProjectLayoutInner({ children }: { children: React.ReactNode }) {
         }
       >
         {/* key forces remount on variant switch -- prevents stale data */}
-        <div key={activeVariantId}>{children}</div>
+        <div key={activeVariantId}>
+          {!project.canEdit && currentStep !== "results" ? (
+            <fieldset disabled className="min-w-0 border-0 p-0">{children}</fieldset>
+          ) : children}
+        </div>
       </Suspense>
     </div>
-  );
-}
-
-export default function ProjectLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <SaveStatusProvider>
-      <ProjectLayoutInner>{children}</ProjectLayoutInner>
-    </SaveStatusProvider>
   );
 }
