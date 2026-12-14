@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1.7
 
 # ---- deps ---------------------------------------------------------------
-FROM node:20-alpine AS deps
+FROM node:24-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
 # ---- build --------------------------------------------------------------
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
@@ -17,16 +17,15 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Dummy DATABASE_URL: prisma.config.ts validates env() at load time, even for `generate`.
 # Real URL is injected by Render at runtime.
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
-ENV BETTER_AUTH_SECRET="build-time-dummy-not-used-at-runtime"
 ENV BETTER_AUTH_URL="http://localhost:3000"
 RUN npx prisma generate
-RUN npm run build
+RUN BETTER_AUTH_SECRET="$(node -p "require('crypto').randomBytes(32).toString('hex')")" npm run build
 # Drop dev-only deps (eslint, vitest, typescript, etc.) before the runner copy.
 # Prisma CLI is in dependencies so it survives prune and is available for migrate deploy.
 RUN npm prune --omit=dev
 
 # ---- runner -------------------------------------------------------------
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 ENV NODE_ENV=production
